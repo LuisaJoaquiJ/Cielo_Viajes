@@ -22,8 +22,10 @@ import {
  *    con Authorization: Bearer MERCADOPAGO_ACCESS_TOKEN y el cuerpo de buildPreferenceBody.
  *    Devuelve init_point (redirectUrl) y el id de la preferencia (externalId).
  *    external_reference tiene que ser CIELO-<bookingCode>, que es lo que ya guardamos.
- * 5. verifyWebhook ya valida x-signature. Si el aviso solo trae data.id, consulta
- *    GET /v1/payments/{id} y arma el NormalizedPaymentEvent (el esqueleto está abajo).
+ * 5. verifyWebhook solo comprueba x-signature. Esa firma cubre data.id, x-request-id
+ *    y ts. El estado y external_reference del JSON no están firmados: no los uses.
+ *    Con el data.id firmado, consulta GET https://api.mercadopago.com/v1/payments/{id}
+ *    con el access token y arma el NormalizedPaymentEvent con la respuesta de la API.
  */
 export class MercadoPagoPaymentProvider implements PaymentProviderPort {
   readonly name = 'mercadopago' as const;
@@ -68,28 +70,11 @@ export class MercadoPagoPaymentProvider implements PaymentProviderPort {
       throw new ForbiddenException('Firma de Mercado Pago inválida.');
     }
 
-    const body = (request.payload ?? {}) as {
-      action?: string;
-      external_reference?: string;
-      status?: string;
-    };
-    const reference = body.external_reference ?? '';
-    if (!reference) {
-      throw new ForbiddenException(
-        'La notificación no trae external_reference. Después de verificar la firma, consulta el pago en la API de Mercado Pago y devuelve ese campo.',
-      );
-    }
-
-    const status = (body.status ?? '').toUpperCase();
-    return {
-      externalId: dataId,
-      externalReference: reference,
-      providerStatus: status,
-      approved: status === 'APPROVED',
-      rejected: status === 'REJECTED' || status === 'CANCELLED',
-      idempotencyKey: `${dataId}:${requestId || body.action || status}`,
-      raw: request.payload,
-    };
+    // data.id ya quedó autenticado. El estado y external_reference del cuerpo no
+    // entran en la firma: aceptarlos aquí confirmaría una reserva sin cobro.
+    throw new ForbiddenException(
+      'La firma es válida, pero el estado del pago no viene firmado. Consulta GET /v1/payments/{id} con el access token y no uses el JSON del webhook para aprobar.',
+    );
   }
 
   buildPreferenceBody(input: CreateCheckoutInput) {

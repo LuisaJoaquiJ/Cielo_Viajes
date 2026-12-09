@@ -75,12 +75,17 @@ export class WompiPaymentProvider implements PaymentProviderPort {
     }
 
     const transaction = event.data?.transaction ?? {};
-    const reference = String(transaction.reference ?? '');
-    const id = String(transaction.id ?? '');
-    const status = String(transaction.status ?? '').toUpperCase();
-    if (!reference) {
+    const signed = new Set(properties);
+    const id = signed.has('transaction.id') ? asText(transaction.id) : '';
+    const reference = signed.has('transaction.reference')
+      ? asText(transaction.reference)
+      : '';
+    const status = signed.has('transaction.status')
+      ? asText(transaction.status).toUpperCase()
+      : '';
+    if (!id && !reference) {
       throw new ForbiddenException(
-        'La transacción de Wompi no trae reference (externalReference).',
+        'El evento de Wompi no firma el id ni la referencia de la transacción.',
       );
     }
 
@@ -91,7 +96,7 @@ export class WompiPaymentProvider implements PaymentProviderPort {
       approved: status === 'APPROVED',
       rejected:
         status === 'DECLINED' || status === 'ERROR' || status === 'VOIDED',
-      idempotencyKey: `${id}:${event.sent_at ?? timestamp}:${status}`,
+      idempotencyKey: `${id || reference}:${event.sent_at ?? timestamp}:${status}`,
       raw: request.payload,
     };
   }
@@ -132,5 +137,16 @@ function readPath(source: Record<string, unknown>, property: string): string {
     if (!current || typeof current !== 'object') return '';
     current = (current as Record<string, unknown>)[key];
   }
-  return current == null ? '' : String(current);
+  return asText(current);
+}
+
+function asText(value: unknown): string {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return String(value);
+  }
+  return '';
 }

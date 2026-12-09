@@ -42,8 +42,8 @@ describe('WompiPaymentProvider', () => {
     });
 
     expect(event.approved).toBe(true);
-    expect(event.externalReference).toBe('CIELO-abc');
     expect(event.externalId).toBe('tx-1');
+    expect(event.externalReference).toBe('');
   });
 
   it('rechaza una firma alterada', () => {
