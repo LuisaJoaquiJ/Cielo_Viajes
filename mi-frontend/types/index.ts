@@ -128,16 +128,35 @@ export interface Payment {
 }
 
 // ── Reviews ────────────────────────────────────────────────
+export interface ReviewPhoto {
+  id: string
+  url: string
+}
+
 export interface Review {
   id: string
   rating: number
-  title?: string
+  title?: string | null
   comment: string
-  isPublished: boolean
+  customerName?: string
+  isPublished?: boolean
+  visibility?: 'PUBLIC' | 'INTERNAL'
+  followedUp?: boolean
+  internalNote?: string | null
   createdAt: string
-  user: Pick<User, 'firstName' | 'lastName' | 'avatar'>
-  tripId?: string
-  destinationId?: string
+  user?: (Pick<User, 'firstName' | 'lastName' | 'avatar'> & { id?: string; email?: string }) | null
+  tripId?: string | null
+  destinationId?: string | null
+  photos?: ReviewPhoto[]
+}
+
+export interface ReviewSubmission {
+  message: string
+}
+
+export interface ReviewSummary {
+  average: number | null
+  count: number
 }
 
 // ── API Response wrappers ──────────────────────────────────

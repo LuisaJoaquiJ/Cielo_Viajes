@@ -138,14 +138,18 @@ export default async function DestinationDetailPage({ params }: Props) {
               <div className="public-glass-panel rounded-[30px] p-6">
                 <h3 className="font-display text-2xl font-bold text-white">Opiniones</h3>
                 <div className="mt-5 space-y-4">
-                  {dest.reviews.map((review) => (
+                  {dest.reviews.map((review) => {
+                    const author = review.customerName?.trim()
+                      || [review.user?.firstName, review.user?.lastName].filter(Boolean).join(' ')
+                      || 'Cliente'
+                    return (
                     <div key={review.id} className="rounded-2xl border border-white/10 bg-slate-950/35 p-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-blue-500 font-body text-sm font-bold text-slate-950">
-                          {review.user.firstName?.[0] ?? 'C'}
+                          {author.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-body text-sm font-bold text-white">{review.user.firstName} {review.user.lastName}</p>
+                          <p className="font-body text-sm font-bold text-white">{author}</p>
                           <div className="flex">
                             {Array.from({ length: review.rating }).map((_, index) => (
                               <Star key={index} size={11} className="fill-amber-300 text-amber-300" />
@@ -155,7 +159,8 @@ export default async function DestinationDetailPage({ params }: Props) {
                       </div>
                       <p className="mt-3 font-body text-sm italic leading-6 text-slate-400">&quot;{review.comment}&quot;</p>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}

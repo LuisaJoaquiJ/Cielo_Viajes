@@ -2,7 +2,7 @@ import axios, { AxiosError } from 'axios'
 import Cookies from 'js-cookie'
 import type {
   ApiResponse, AuthResponse, User, Trip, Destination,
-  Booking, Payment, Review, TripFilters,
+  Booking, Payment, Review, ReviewSubmission, ReviewSummary, TripFilters,
 } from '@/types'
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api'
@@ -171,11 +171,53 @@ export const usersApi = {
 
 // ── Reviews ───────────────────────────────────────────────────
 export const reviewsApi = {
+  publicList: () =>
+    api.get<ApiResponse<Review[]>>('/reviews/public').then(r => r.data.data),
+
+  publicSummary: () =>
+    api.get<ApiResponse<ReviewSummary>>('/reviews/public/summary').then(r => r.data.data),
+
   byTrip: (tripId: string) =>
     api.get<ApiResponse<Review[]>>(`/reviews/trip/${tripId}`).then(r => r.data.data),
 
-  create: (body: { rating: number; comment: string; title?: string; tripId?: string }) =>
-    unwrap<Review>(api.post('/reviews', body)),
+  submit: (input: {
+    rating: number
+    customerName: string
+    comment: string
+    title?: string
+    tripId?: string
+    destinationId?: string
+    photos?: File[]
+    company?: string
+  }) => {
+    const form = new FormData()
+    form.append('rating', String(input.rating))
+    form.append('customerName', input.customerName)
+    form.append('comment', input.comment)
+    if (input.title) form.append('title', input.title)
+    if (input.tripId) form.append('tripId', input.tripId)
+    if (input.destinationId) form.append('destinationId', input.destinationId)
+    if (input.company) form.append('company', input.company)
+    for (const photo of input.photos ?? []) form.append('photos', photo)
+
+    return api
+      .post<ApiResponse<ReviewSubmission>>('/reviews', form, {
+        // Sin este header, el cliente convierte el formulario a JSON.
+        // Sin boundary, el API no puede leer las fotos. El navegador pone el boundary
+        // cuando el Content-Type no va fijado a mano.
+        transformRequest: [(data, headers) => {
+          headers.delete('Content-Type')
+          return data
+        }],
+      })
+      .then(r => r.data.data)
+  },
+
+  internalList: () =>
+    api.get<ApiResponse<Review[]>>('/reviews/internal').then(r => r.data.data),
+
+  followUp: (id: string, body: { followedUp?: boolean; internalNote?: string }) =>
+    unwrap<Review>(api.patch(`/reviews/${id}/follow-up`, body)),
 }
 // ── Leads ─────────────────────────────────────────────────
 export const leadsApi = {

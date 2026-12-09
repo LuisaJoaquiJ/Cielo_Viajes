@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Plane, Calendar, LogOut } from 'lucide-react'
+import { BarChart3, Plane, Calendar, LogOut, Star } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
 import { BrandLogo } from '@/components/brand/BrandLogo'
 import { BRAND_NAME } from '@/lib/brand'
@@ -12,6 +12,7 @@ const navItems = [
   { href: '/agente',          icon: BarChart3, label: 'Dashboard' },
   { href: '/agente/viajes',   icon: Plane,     label: 'Viajes'    },
   { href: '/agente/reservas', icon: Calendar,  label: 'Mis ventas'},
+  { href: '/agente/resenas', icon: Star, label: 'Reseñas' },
 ]
 
 export default function AgenteLayout({ children }: { children: React.ReactNode }) {

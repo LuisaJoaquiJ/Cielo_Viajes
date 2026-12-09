@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Plane, Calendar, Users, CreditCard, LogOut, BarChart3 } from 'lucide-react'
+import { Plane, Calendar, Users, CreditCard, LogOut, BarChart3, Star } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
 import { BrandLogo } from '@/components/brand/BrandLogo'
 import { BRAND_NAME } from '@/lib/brand'
@@ -16,6 +16,7 @@ const navItems = [
   { href: '/admin/usuarios', icon: Users,      label: 'Usuarios'  },
   { href: '/admin/leads',    icon: CreditCard, label: 'Leads'     },
 { href: '/admin/reembolsos', icon: DollarSign,  label: 'Reembolsos' },
+  { href: '/admin/resenas', icon: Star, label: 'Reseñas' },
 ]
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
