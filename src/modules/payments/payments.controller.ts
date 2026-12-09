@@ -9,13 +9,13 @@ import {
   UseGuards,
   ParseIntPipe,
   DefaultValuePipe,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
-import { CreatePaymentDto, WebhookPaymentDto } from './dto/create-payment.dto';
+import { CreatePaymentDto } from './dto/create-payment.dto';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/public.decorator';
 import { ParseUUIDPipe } from '../../common/pipes/parse-uuid.pipe';
 import { Role } from '@prisma/client';
 
@@ -39,8 +39,12 @@ export class PaymentsController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.paymentsService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: Role,
+  ) {
+    return this.paymentsService.findOneForActor(id, userId, role);
   }
 
   // Iniciar proceso de pago
@@ -53,14 +57,11 @@ export class PaymentsController {
     return this.paymentsService.initiate(user.id, dto, user.role);
   }
 
-  // Webhook de MercadoPago (público, sin auth)
-  @Public()
+  // No hay proveedor de pagos conectado. Aceptar este cuerpo confirmaría reservas sin cobrar.
   @Post('webhook')
-  webhook(@Body() body: WebhookPaymentDto) {
-    return this.paymentsService.processWebhook(
-      body.externalReference,
-      body.status,
-      body,
+  webhook() {
+    throw new ForbiddenException(
+      'El webhook de pagos está deshabilitado hasta integrar un proveedor que firme las notificaciones.',
     );
   }
 

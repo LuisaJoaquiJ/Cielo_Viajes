@@ -88,7 +88,8 @@ npm run dev                         # http://localhost:3000
 | Variable | Dónde | Descripción |
 |---|---|---|
 | `DATABASE_URL` | API | Cadena de conexión a PostgreSQL |
-| `JWT_SECRET` | API | Clave para firmar los tokens |
+| `JWT_SECRET` | API | Obligatoria. Clave para firmar los tokens. No tiene valor por defecto: hay que definirla en local y en Render. No va en Vercel. |
+| `SEED_ADMIN_PASSWORD` | API, solo local | Opcional. Contraseña del admin que crea `npx prisma db seed`. Si falta, el seed genera una y la imprime. En producción el seed no crea ni cambia ese usuario. |
 | `FRONTEND_URL` | API | URL del frontend (CORS) |
 | `NEXT_PUBLIC_API_URL` | Frontend | URL de la API, terminada en `/api` |
 | `GEMINI_API_KEY` | Frontend | Clave de Google AI Studio para el chatbot |
