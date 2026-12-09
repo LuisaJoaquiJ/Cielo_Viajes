@@ -49,7 +49,7 @@ export function InternalReviewsPanel() {
     try {
       const updated = await reviewsApi.followUp(id, body)
       setReviews((current) => current.map((review) => (review.id === id ? { ...review, ...updated } : review)))
-      if (updated.internalNote !== undefined) {
+      if ('internalNote' in body) {
         setNotes((current) => ({ ...current, [id]: updated.internalNote ?? '' }))
       }
       setNotice('Seguimiento guardado.')
