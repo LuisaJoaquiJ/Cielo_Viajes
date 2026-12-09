@@ -21,6 +21,7 @@ export function PublicReviewList({
   const [overflow, setOverflow] = useState(false)
   const [forwardIndex, setForwardIndex] = useState<number | null>(null)
   const [backIndex, setBackIndex] = useState(0)
+  const [layoutEpoch, setLayoutEpoch] = useState(0)
   const [hovering, setHovering] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pointing, setPointing] = useState(false)
@@ -37,10 +38,16 @@ export function PublicReviewList({
       .then((items) => {
         if (!active) return
         const next = items ?? []
+        scrollTargetRef.current = null
+        indexRef.current = 0
+        const track = trackRef.current
+        if (track && track.scrollLeft > 2) track.scrollTo({ left: 0, behavior: 'auto' })
         setReviews(next)
         setStatus('ready')
-        indexRef.current = 0
         setIndex(0)
+        setBackIndex(0)
+        setForwardIndex(track ? stepForward(track, 0) : (next.length > 1 ? 1 : null))
+        setLayoutEpoch((value) => value + 1)
       })
       .catch(() => {
         if (!active) return
@@ -77,6 +84,8 @@ export function PublicReviewList({
       setIndex(next)
       syncStops(next)
     }
+    scrollTargetRef.current = null
+    if (track.scrollLeft > 2) track.scrollTo({ left: 0, behavior: 'auto' })
     const observer = new ResizeObserver(measure)
     observer.observe(track)
     track.addEventListener('scroll', onScroll, { passive: true })
@@ -84,7 +93,7 @@ export function PublicReviewList({
       observer.disconnect()
       track.removeEventListener('scroll', onScroll)
     }
-  }, [reviews.length, status])
+  }, [reviews.length, status, layoutEpoch])
 
   const canSlide = overflow && reviews.length > 1
   const autoplay = canSlide && !reduceMotion && !paused && !hovering && !focused && !pointing && !tabHidden
