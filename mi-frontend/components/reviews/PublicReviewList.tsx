@@ -1,15 +1,30 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { reviewsApi } from '@/lib/api'
 import type { Review } from '@/types'
 import { StarRating } from './StarRating'
 
-export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
+const AUTOPLAY_MS = 5000
+
+export function PublicReviewList({
+  reloadKey = 0,
+  paused = false,
+}: {
+  reloadKey?: number
+  paused?: boolean
+}) {
   const [reviews, setReviews] = useState<Review[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [index, setIndex] = useState(0)
+  const [maxIndex, setMaxIndex] = useState(0)
+  const [overflow, setOverflow] = useState(false)
+  const [hovering, setHovering] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [pointing, setPointing] = useState(false)
+  const reduceMotion = usePrefersReducedMotion()
+  const tabHidden = useDocumentHidden()
   const trackRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -21,6 +36,7 @@ export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
         setReviews(next)
         setStatus('ready')
         setIndex(0)
+        setMaxIndex(Math.max(0, next.length - assumedVisible()))
       })
       .catch(() => {
         if (!active) return
@@ -33,12 +49,51 @@ export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
 
   useEffect(() => {
     const track = trackRef.current
-    if (!track || reviews.length < 3) return
+    if (!track || status !== 'ready' || reviews.length === 0) return
 
-    const onScroll = () => setIndex(nearestSlide(track))
+    const measure = () => {
+      setOverflow(track.scrollWidth > track.clientWidth + 2)
+      setMaxIndex(maxStartIndex(track))
+    }
+    const onScroll = () => {
+      const next = nearestSlide(track)
+      setIndex((current) => (current === next ? current : next))
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(track)
     track.addEventListener('scroll', onScroll, { passive: true })
-    return () => track.removeEventListener('scroll', onScroll)
-  }, [reviews.length])
+    return () => {
+      observer.disconnect()
+      track.removeEventListener('scroll', onScroll)
+    }
+  }, [reviews.length, status])
+
+  const canSlide = overflow && reviews.length > 1
+  const autoplay = canSlide && !reduceMotion && !paused && !hovering && !focused && !pointing && !tabHidden
+
+  useEffect(() => {
+    if (!autoplay) return
+    const id = window.setTimeout(() => {
+      const track = trackRef.current
+      if (!track) return
+      const current = nearestSlide(track)
+      const limit = maxStartIndex(track)
+      scrollTrack(track, current >= limit ? 0 : current + 1)
+      setIndex(current >= limit ? 0 : current + 1)
+    }, AUTOPLAY_MS)
+    return () => window.clearTimeout(id)
+  }, [autoplay, index])
+
+  useEffect(() => {
+    if (!pointing) return
+    const stop = () => setPointing(false)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    return () => {
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+  }, [pointing])
 
   if (status === 'loading') {
     return (
@@ -82,38 +137,46 @@ export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
   }
 
   const mode = reviews.length === 1 ? 'is-single' : reviews.length === 2 ? 'is-pair' : 'is-carousel'
-  const paged = reviews.length > 2
+  const paged = canSlide || (!overflow && reviews.length > 2)
 
   function scrollTo(next: number) {
     const track = trackRef.current
-    const slide = track?.children.item(next) as HTMLElement | null
-    if (!track || !slide) return
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-    const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
-    track.scrollTo({ left, behavior })
-    setIndex(next)
+    if (!track) return
+    const limit = maxStartIndex(track)
+    const target = Math.max(0, Math.min(limit, next))
+    scrollTrack(track, target)
+    setIndex(target)
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (!paged) return
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      scrollTo(Math.min(reviews.length - 1, index + 1))
+      scrollTo(index + 1)
     }
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      scrollTo(Math.max(0, index - 1))
+      scrollTo(index - 1)
     }
   }
 
   return (
-    <div className={paged ? 'cv-review-carousel is-paged' : 'cv-review-carousel'}>
+    <div
+      className={paged ? 'cv-review-carousel is-paged' : 'cv-review-carousel'}
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
+      onPointerDown={() => setPointing(true)}
+    >
       {paged && (
         <button
           type="button"
           className="cv-review-arrow is-prev"
           aria-label="Opinión anterior"
-          disabled={index === 0}
+          disabled={index <= 0}
           onClick={() => scrollTo(index - 1)}
         >
           <ChevronLeft size={22} />
@@ -138,7 +201,7 @@ export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
           type="button"
           className="cv-review-arrow is-next"
           aria-label="Opinión siguiente"
-          disabled={index >= reviews.length - 1}
+          disabled={index >= maxIndex}
           onClick={() => scrollTo(index + 1)}
         >
           <ChevronRight size={22} />
@@ -161,6 +224,68 @@ export function PublicReviewList({ reloadKey = 0 }: { reloadKey?: number }) {
       )}
     </div>
   )
+}
+
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(
+    (notify) => {
+      const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+      media.addEventListener('change', notify)
+      return () => media.removeEventListener('change', notify)
+    },
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => false,
+  )
+}
+
+function useDocumentHidden() {
+  return useSyncExternalStore(
+    (notify) => {
+      document.addEventListener('visibilitychange', notify)
+      return () => document.removeEventListener('visibilitychange', notify)
+    },
+    () => document.hidden,
+    () => false,
+  )
+}
+
+function assumedVisible() {
+  if (typeof window === 'undefined') return 2
+  return window.matchMedia('(max-width: 760px)').matches ? 1 : 2
+}
+
+function scrollTrack(track: HTMLDivElement, next: number) {
+  const slide = track.children.item(next) as HTMLElement | null
+  if (!slide) return
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
+  track.scrollTo({ left, behavior })
+}
+
+function maxStartIndex(track: HTMLDivElement) {
+  const slides = Array.from(track.children) as HTMLElement[]
+  const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+  let last = 0
+  slides.forEach((slide, slideIndex) => {
+    const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
+    if (left <= maxScroll + 1) last = slideIndex
+  })
+  return last
+}
+
+function nearestSlide(track: HTMLDivElement) {
+  const slides = Array.from(track.children) as HTMLElement[]
+  const origin = track.getBoundingClientRect().left
+  let closest = 0
+  let best = Number.POSITIVE_INFINITY
+  slides.forEach((slide, slideIndex) => {
+    const delta = Math.abs(slide.getBoundingClientRect().left - origin)
+    if (delta < best) {
+      best = delta
+      closest = slideIndex
+    }
+  })
+  return closest
 }
 
 function ReviewCard({ review }: { review: Review }) {
@@ -193,21 +318,6 @@ function ReviewCard({ review }: { review: Review }) {
       </div>
     </article>
   )
-}
-
-function nearestSlide(track: HTMLDivElement) {
-  const slides = Array.from(track.children) as HTMLElement[]
-  const origin = track.getBoundingClientRect().left
-  let closest = 0
-  let best = Number.POSITIVE_INFINITY
-  slides.forEach((slide, slideIndex) => {
-    const delta = Math.abs(slide.getBoundingClientRect().left - origin)
-    if (delta < best) {
-      best = delta
-      closest = slideIndex
-    }
-  })
-  return closest
 }
 
 function formatDate(value: string) {

@@ -157,7 +157,7 @@ export function HomeReviewsSection() {
           )}
         </div>
 
-        <PublicReviewList reloadKey={reloadKey} />
+        <PublicReviewList reloadKey={reloadKey} paused={open} />
 
         <div className="cv-review-cta">
           <button
