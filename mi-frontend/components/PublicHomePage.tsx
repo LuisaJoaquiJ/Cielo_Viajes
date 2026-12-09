@@ -1186,7 +1186,7 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
         <section id="nosotros" style={{ padding: '88px 48px', background: 'linear-gradient(135deg,rgba(0,229,255,0.045),rgba(255,122,92,0.025) 48%,rgba(168,224,99,0.025))', borderTop: '1px solid rgba(189,244,255,0.08)', borderBottom: '1px solid rgba(189,244,255,0.08)' }}>
           <div className="about-grid" style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 80, alignItems: 'center' }}>
             <div className="reveal">
-              <p className="section-kicker" style={{ fontSize: 11, fontWeight: 800, color: '#FF7A5C', letterSpacing: '0.25em', marginBottom: 16 }}>SOBRE CIELO VIAJES</p>
+              <p className="section-kicker" style={{ fontSize: 11, fontWeight: 800, color: '#FF7A5C', letterSpacing: '0.25em', marginBottom: 16 }}>SOBRE {BRAND_NAME.toUpperCase()}</p>
               <h2 className="cv-d" style={{ fontSize: 'clamp(32px,4vw,52px)', fontWeight: 900, color: 'white', lineHeight: 1.1, marginBottom: 40 }}>
                 Una agencia creada<br />para viajar con confianza
               </h2>
