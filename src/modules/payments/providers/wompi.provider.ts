@@ -1,0 +1,136 @@
+import { createHash } from 'crypto';
+import { ConfigService } from '@nestjs/config';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  CreateCheckoutInput,
+  CreateCheckoutResult,
+  NormalizedPaymentEvent,
+  PaymentProviderPort,
+  WebhookRequest,
+  timingSafeEqualHex,
+} from './payment-provider.interface';
+
+type WompiEvent = {
+  event?: string;
+  timestamp?: number;
+  sent_at?: string;
+  signature?: { checksum?: string; properties?: string[] };
+  data?: { transaction?: Record<string, unknown> };
+};
+
+/**
+ * ÚNICO archivo que hay que completar para cobrar con Wompi.
+ *
+ * 1. En Render (o el host de la API) define:
+ *    PAYMENTS_PROVIDER=wompi
+ *    PAYMENTS_SIMULATION_ENABLED=false
+ *    WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET
+ * 2. En el dashboard de Wompi, URL de eventos:
+ *    https://<tu-api>/api/payments/webhooks/wompi
+ * 3. Implementa el POST de createCheckout (el cuerpo ya está armado en buildPaymentLinkBody).
+ *    Sandbox: https://sandbox.wompi.co/v1/payment_links
+ *    Producción: https://production.wompi.co/v1/payment_links
+ *    Authorization: Bearer WOMPI_PRIVATE_KEY
+ * 4. Guarda el id del link en externalId. El webhook de abajo ya verifica el checksum
+ *    y PaymentsService.markPaymentApproved confirma la reserva.
+ * No actives PAYMENTS_SIMULATION_ENABLED en producción.
+ */
+export class WompiPaymentProvider implements PaymentProviderPort {
+  readonly name = 'wompi' as const;
+
+  constructor(private readonly config: ConfigService) {}
+
+  createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult> {
+    const body = this.buildPaymentLinkBody(input);
+    // El resto del flujo ya redirige a redirectUrl. Aquí falta el fetch a Wompi.
+    void body;
+    throw new BadRequestException(
+      'Wompi aún no crea el link de pago. Completa createCheckout en src/modules/payments/providers/wompi.provider.ts.',
+    );
+  }
+
+  verifyWebhook(request: WebhookRequest): NormalizedPaymentEvent {
+    const secret = this.config.get<string>('payments.wompi.eventsSecret') ?? '';
+    if (!secret) {
+      throw new ForbiddenException('Falta WOMPI_EVENTS_SECRET.');
+    }
+
+    const event = (request.payload ?? {}) as WompiEvent;
+    const checksum = event.signature?.checksum ?? '';
+    const properties = event.signature?.properties ?? [];
+    const timestamp = event.timestamp;
+    if (!checksum || properties.length === 0 || timestamp == null) {
+      throw new ForbiddenException('Evento de Wompi incompleto.');
+    }
+
+    const concatenated =
+      properties
+        .map((property) => readPath(event.data ?? {}, property))
+        .join('') +
+      String(timestamp) +
+      secret;
+    const expected = createHash('sha256').update(concatenated).digest('hex');
+    if (!timingSafeEqualHex(checksum.toLowerCase(), expected.toLowerCase())) {
+      throw new ForbiddenException('Firma de Wompi inválida.');
+    }
+
+    const transaction = event.data?.transaction ?? {};
+    const reference = String(transaction.reference ?? '');
+    const id = String(transaction.id ?? '');
+    const status = String(transaction.status ?? '').toUpperCase();
+    if (!reference) {
+      throw new ForbiddenException(
+        'La transacción de Wompi no trae reference (externalReference).',
+      );
+    }
+
+    return {
+      externalId: id,
+      externalReference: reference,
+      providerStatus: status,
+      approved: status === 'APPROVED',
+      rejected:
+        status === 'DECLINED' || status === 'ERROR' || status === 'VOIDED',
+      idempotencyKey: `${id}:${event.sent_at ?? timestamp}:${status}`,
+      raw: request.payload,
+    };
+  }
+
+  /** Cuerpo listo para POST /v1/payment_links. amount va en centavos. */
+  buildPaymentLinkBody(input: CreateCheckoutInput) {
+    const integrity = this.config.get<string>('payments.wompi.integritySecret');
+    if (!integrity || !this.config.get<string>('payments.wompi.privateKey')) {
+      throw new BadRequestException(
+        'Faltan WOMPI_PRIVATE_KEY o WOMPI_INTEGRITY_SECRET.',
+      );
+    }
+    const reference = `CIELO-${input.bookingCode}`;
+    const amountInCents = Math.round(input.amount * 100);
+    const currency = input.currency || 'COP';
+    const signature = createHash('sha256')
+      .update(`${reference}${amountInCents}${currency}${integrity}`)
+      .digest('hex');
+    return {
+      name: input.description,
+      description: input.description,
+      single_use: true,
+      collect_shipping: false,
+      currency,
+      amount_in_cents: amountInCents,
+      redirect_url: input.returnUrl,
+      customer_data: { customer_email: input.customerEmail },
+      reference,
+      signature,
+    };
+  }
+}
+
+function readPath(source: Record<string, unknown>, property: string): string {
+  const path = property.replace(/^transaction\./, '').split('.');
+  let current: unknown = source.transaction ?? source;
+  for (const key of path) {
+    if (!current || typeof current !== 'object') return '';
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current == null ? '' : String(current);
+}

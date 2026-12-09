@@ -1,17 +1,95 @@
 import { ForbiddenException } from '@nestjs/common';
-import { PaymentStatus, Role } from '@prisma/client';
+import { BookingStatus, PaymentStatus, Role } from '@prisma/client';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { PaymentProviderRegistry } from './providers/payment-provider.registry';
 
 describe('Pagos', () => {
+  const flags = {
+    provider: 'manual',
+    simulationEnabled: false,
+  };
+  const config = {
+    get: (key: string) => {
+      if (key === 'payments.provider') return flags.provider;
+      if (key === 'payments.simulationEnabled') return flags.simulationEnabled;
+      if (key === 'payments.webhookSecret') return 'hook-secret';
+      if (key === 'payments.frontendUrl') return 'http://localhost:3000';
+      return undefined;
+    },
+  };
+  const registry = new PaymentProviderRegistry(config as never);
+
+  function makeTx() {
+    const state = {
+      paymentStatus: PaymentStatus.PENDING as PaymentStatus,
+      bookingStatus: BookingStatus.PENDING as BookingStatus,
+    };
+    return {
+      state,
+      $queryRaw: jest.fn(),
+      payment: {
+        findUnique: jest.fn(() => ({
+          id: 'pay-1',
+          status: state.paymentStatus,
+          booking: {
+            id: 'b1',
+            status: state.bookingStatus,
+            tripId: 't1',
+            passengers: [{ id: 'p1' }, { id: 'p2' }],
+          },
+        })),
+        update: jest.fn(({ data }: { data: { status: PaymentStatus } }) => {
+          state.paymentStatus = data.status;
+          return { id: 'pay-1', ...data };
+        }),
+      },
+      booking: {
+        update: jest.fn(({ data }: { data: { status: BookingStatus } }) => {
+          state.bookingStatus = data.status;
+          return { id: 'b1', ...data };
+        }),
+      },
+      trip: {
+        findUnique: jest.fn(() => ({
+          id: 't1',
+          capacity: 10,
+          bookedSeats: 1,
+        })),
+        update: jest.fn(),
+      },
+      paymentEvent: { create: jest.fn() },
+    };
+  }
+
   const prisma = {
     booking: { findUnique: jest.fn() },
-    payment: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    payment: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    $transaction: jest.fn(),
   };
-  const service = new PaymentsService(prisma as never);
+  const service = new PaymentsService(
+    prisma as never,
+    config as never,
+    registry,
+  );
+  let tx = makeTx();
 
   beforeEach(() => {
     jest.clearAllMocks();
+    flags.provider = 'manual';
+    flags.simulationEnabled = false;
+    tx = makeTx();
+    prisma.$transaction.mockImplementation(async (arg: unknown) => {
+      if (typeof arg === 'function') {
+        return (arg as (client: typeof tx) => unknown)(tx);
+      }
+      return Promise.all(arg as Promise<unknown>[]);
+    });
   });
 
   it('un agente no deja el pago aprobado', async () => {
@@ -52,7 +130,7 @@ describe('Pagos', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('un admin puede aprobar el pago pendiente que dejo el cliente', async () => {
+  it('un admin puede aprobar el pago pendiente y la reserva pasa a pagada una sola vez', async () => {
     prisma.booking.findUnique.mockResolvedValue({
       id: 'b1',
       userId: 'client-1',
@@ -61,17 +139,31 @@ describe('Pagos', () => {
       bookingCode: 'abc',
       payment: { id: 'pay-1', status: PaymentStatus.PENDING, method: 'CASH' },
     });
-    prisma.payment.update.mockImplementation(
-      ({ data }: { data: { status: PaymentStatus } }) => data,
+
+    const result = await service.initiate(
+      'admin-1',
+      { bookingId: 'b1' },
+      Role.ADMIN,
     );
 
-    await service.initiate('admin-1', { bookingId: 'b1' }, Role.ADMIN);
-
-    const updated = prisma.payment.update.mock.calls[0] as
-      | [{ data: { status: PaymentStatus } }]
-      | undefined;
-    expect(updated?.[0].data.status).toBe(PaymentStatus.APPROVED);
+    expect(result.payment).toMatchObject({ status: PaymentStatus.APPROVED });
     expect(prisma.payment.create).not.toHaveBeenCalled();
+    expect(tx.booking.update).toHaveBeenCalledTimes(1);
+    const bookingUpdate = tx.booking.update.mock.calls[0]?.[0];
+    expect(bookingUpdate.data.status).toBe(BookingStatus.CONFIRMED);
+    expect(tx.trip.update).toHaveBeenCalledTimes(1);
+    expect(tx.trip.update).toHaveBeenCalledWith({
+      where: { id: 't1' },
+      data: { bookedSeats: { increment: 2 } },
+    });
+  });
+
+  it('aprobar de nuevo el mismo pago no vuelve a sumar cupos', async () => {
+    await service.markPaymentApproved({ paymentId: 'pay-1' });
+    await service.markPaymentApproved({ paymentId: 'pay-1' });
+
+    expect(tx.trip.update).toHaveBeenCalledTimes(1);
+    expect(tx.booking.update).toHaveBeenCalledTimes(1);
   });
 
   it('un agente no aprueba un pago que ya estaba pendiente', async () => {
@@ -85,9 +177,76 @@ describe('Pagos', () => {
     await service.initiate('agent-1', { bookingId: 'b1' }, Role.AGENT);
 
     expect(prisma.payment.update).not.toHaveBeenCalled();
+    expect(tx.payment.update).not.toHaveBeenCalled();
   });
 
-  it('el webhook no cambia ningun pago', () => {
+  it('la simulacion esta bloqueada si la bandera esta apagada', async () => {
+    await expect(
+      service.simulateForBooking({ id: 'client-1', role: Role.CLIENT }, 'b1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.booking.findUnique).not.toHaveBeenCalled();
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('la simulacion sigue bloqueada si el proveedor no es simulated', async () => {
+    flags.provider = 'manual';
+    flags.simulationEnabled = true;
+
+    await expect(
+      service.simulateForBooking({ id: 'client-1', role: Role.CLIENT }, 'b1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('otro cliente no puede simular el pago aunque la bandera este activa', async () => {
+    flags.provider = 'simulated';
+    flags.simulationEnabled = true;
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: BookingStatus.PENDING,
+      payment: null,
+      bookingCode: 'abc',
+      totalAmount: 1000,
+    });
+
+    await expect(
+      service.simulateForBooking({ id: 'otro', role: Role.CLIENT }, 'b1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('el titular simula el pago y la reserva pasa de pendiente a pagada', async () => {
+    flags.provider = 'simulated';
+    flags.simulationEnabled = true;
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: BookingStatus.PENDING,
+      payment: null,
+      bookingCode: 'abc',
+      totalAmount: 1000,
+    });
+    prisma.payment.create.mockImplementation(
+      ({ data }: { data: { status: PaymentStatus } }) => ({
+        id: 'pay-1',
+        ...data,
+      }),
+    );
+
+    const result = await service.simulateForBooking(
+      { id: 'client-1', role: Role.CLIENT },
+      'b1',
+    );
+
+    expect(result.payment).toMatchObject({ status: PaymentStatus.APPROVED });
+    expect(result.simulation).toBe(true);
+    expect(tx.booking.update.mock.calls[0]?.[0].data.status).toBe(
+      BookingStatus.CONFIRMED,
+    );
+    expect(tx.trip.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('el webhook generico no cambia ningun pago', () => {
     const controller = new PaymentsController(service);
     expect(() => controller.webhook()).toThrow(ForbiddenException);
     expect(prisma.payment.create).not.toHaveBeenCalled();

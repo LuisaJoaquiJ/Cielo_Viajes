@@ -24,8 +24,10 @@ export function formatShortDate(date: string) {
 }
 
 export const BOOKING_STATUS_LABELS: Record<string, string> = {
-  PENDING:   'Pendiente',
-  CONFIRMED: 'Confirmada',
+  // PENDING se muestra PENDIENTE. CONFIRMED es la reserva ya pagada (PAGADA):
+  // el cupo se descuenta solo cuando el pago queda APPROVED.
+  PENDING:   'PENDIENTE',
+  CONFIRMED: 'PAGADA',
   CANCELLED: 'Cancelada',
   COMPLETED: 'Completada',
   REFUNDED:  'Reembolsada',

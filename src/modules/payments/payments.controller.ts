@@ -1,28 +1,41 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
   Body,
-  Param,
-  Query,
-  UseGuards,
-  ParseIntPipe,
+  Controller,
   DefaultValuePipe,
   ForbiddenException,
+  Get,
+  Headers,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { PaymentsService } from './payments.service';
-import { CreatePaymentDto } from './dto/create-payment.dto';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { ParseUUIDPipe } from '../../common/pipes/parse-uuid.pipe';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { Role } from '@prisma/client';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { ParseUUIDPipe } from '../../common/pipes/parse-uuid.pipe';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { CreatePaymentDto } from './dto/create-payment.dto';
+import { SimulatePaymentDto } from './dto/simulate-payment.dto';
+import { PaymentsService } from './payments.service';
+
+type SessionUser = { id: string; role: Role };
 
 @Controller('payments')
 @UseGuards(RolesGuard)
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) { }
+  constructor(private readonly paymentsService: PaymentsService) {}
+
+  @Get('config')
+  config() {
+    return this.paymentsService.checkoutConfig();
+  }
 
   @Get()
   @Roles(Role.ADMIN, Role.AGENT)
@@ -47,17 +60,35 @@ export class PaymentsController {
     return this.paymentsService.findOneForActor(id, userId, role);
   }
 
-  // Iniciar proceso de pago
   @Post('initiate')
   @Roles(Role.CLIENT, Role.AGENT, Role.ADMIN)
-  initiate(
-    @CurrentUser() user: any,
-    @Body() dto: CreatePaymentDto,
-  ) {
+  initiate(@CurrentUser() user: SessionUser, @Body() dto: CreatePaymentDto) {
     return this.paymentsService.initiate(user.id, dto, user.role);
   }
 
-  // No hay proveedor de pagos conectado. Aceptar este cuerpo confirmaría reservas sin cobrar.
+  @Post('simulate')
+  @Roles(Role.CLIENT, Role.ADMIN)
+  simulate(@CurrentUser() user: SessionUser, @Body() dto: SimulatePaymentDto) {
+    return this.paymentsService.simulateForBooking(user, dto.bookingId);
+  }
+
+  @Public()
+  @Post('webhooks/:provider')
+  providerWebhook(
+    @Param('provider') provider: string,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+    @Req() request: RawBodyRequest<Request>,
+  ) {
+    return this.paymentsService.handleProviderWebhook(
+      provider,
+      body,
+      headers,
+      request.rawBody,
+    );
+  }
+
+  // No hay un proveedor genérico. Cada pasarela entra por /payments/webhooks/:provider.
   @Post('webhook')
   webhook() {
     throw new ForbiddenException(
@@ -65,7 +96,6 @@ export class PaymentsController {
     );
   }
 
-  // Admin: reembolsar
   @Patch(':id/refund')
   @Roles(Role.ADMIN)
   refund(@Param('id', ParseUUIDPipe) id: string) {

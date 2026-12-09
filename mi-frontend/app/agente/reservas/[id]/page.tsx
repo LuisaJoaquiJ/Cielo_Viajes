@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast'
 import Image from 'next/image'
 import { bookingsApi, paymentsApi } from '@/lib/api'
+import BookingDocuments from '@/components/bookings/BookingDocuments'
 import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS } from '@/lib/utils'
 import type { Booking, BookingStatus, Payment } from '@/types'
 
@@ -215,6 +216,11 @@ export default function ReservaDetailPage() {
           )}
         </div>
       </div>
+
+      <BookingDocuments
+        bookingId={booking.id}
+        paid={status === 'CONFIRMED' && booking.payment?.status === 'APPROVED'}
+      />
 
       {/* Viaje */}
       {trip && (

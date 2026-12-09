@@ -141,6 +141,7 @@ model Payment {
   method            PaymentMethod?
   externalId        String?
   externalReference String?
+  provider          String?
   gatewayResponse   Json?
   paidAt            DateTime?
   refundedAt        DateTime?
@@ -150,8 +151,23 @@ model Payment {
   userId            String
   booking           Booking        @relation(fields: [bookingId], references: [id])
   user              User           @relation(fields: [userId], references: [id])
+  events            PaymentEvent[]
 
   @@map("payments")
+}
+
+// Eventos ya procesados de un proveedor. La clave evita aplicar dos veces el mismo webhook.
+model PaymentEvent {
+  id             String   @id @default(uuid())
+  provider       String
+  idempotencyKey String
+  payload        Json?
+  createdAt      DateTime @default(now())
+  paymentId      String
+  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, idempotencyKey])
+  @@map("payment_events")
 }
 
 model Review {

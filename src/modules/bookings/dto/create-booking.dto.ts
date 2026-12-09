@@ -6,22 +6,35 @@ import {
   IsEnum,
   IsDateString,
   IsEmail,
+  IsNotEmpty,
   ArrayMinSize,
+  Matches,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PassengerType } from '@prisma/client';
 
 export class PassengerDto {
   @IsString()
+  @IsNotEmpty()
   firstName!: string;
 
   @IsString()
+  @IsNotEmpty()
   lastName!: string;
 
   @IsString()
+  @IsNotEmpty()
   documentType!: string;
 
   @IsString()
+  @IsNotEmpty()
+  @MinLength(4)
+  @MaxLength(32)
+  @Matches(/^(?!PENDIENTE-).+$/i, {
+    message: 'Ingresa el documento real del pasajero',
+  })
   documentNumber!: string;
 
   @IsDateString()
@@ -47,7 +60,7 @@ export class CreateBookingDto {
   @IsString()
   tripId!: string;
 
-  @IsOptional()       // ✅ aquí, en CreateBookingDto
+  @IsOptional() // ✅ aquí, en CreateBookingDto
   @IsString()
   clientUserId?: string;
 

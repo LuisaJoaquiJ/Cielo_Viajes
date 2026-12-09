@@ -4,8 +4,15 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { BookingStatus, PassengerType, PaymentStatus, Prisma, Role, TripStatus } from '@prisma/client';
+import {
+  BookingStatus,
+  PaymentStatus,
+  Prisma,
+  Role,
+  TripStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { calculateBookingTotal } from './booking-total';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 
@@ -73,59 +80,59 @@ export class BookingsService {
   }
 
   async create(userId: string, userRole: Role, dto: CreateBookingDto) {
-  // Si es agente/admin y manda clientUserId, la reserva va a nombre del cliente
-  const finalUserId =
-    (userRole === Role.AGENT || userRole === Role.ADMIN) && dto.clientUserId
-      ? dto.clientUserId
-      : userId;
+    // Si es agente/admin y manda clientUserId, la reserva va a nombre del cliente
+    const finalUserId =
+      (userRole === Role.AGENT || userRole === Role.ADMIN) && dto.clientUserId
+        ? dto.clientUserId
+        : userId;
 
-  // Verificar que el cliente existe si se especificó
-  if (dto.clientUserId) {
-    const client = await this.prisma.user.findUnique({ where: { id: dto.clientUserId } });
-    if (!client) throw new NotFoundException('Cliente no encontrado');
-  }
+    // Verificar que el cliente existe si se especificó
+    if (dto.clientUserId) {
+      const client = await this.prisma.user.findUnique({
+        where: { id: dto.clientUserId },
+      });
+      if (!client) throw new NotFoundException('Cliente no encontrado');
+    }
 
-  const trip = await this.prisma.trip.findFirst({
-    where: { id: dto.tripId, deletedAt: null },
-  });
+    const trip = await this.prisma.trip.findFirst({
+      where: { id: dto.tripId, deletedAt: null },
+    });
 
-  if (!trip) throw new NotFoundException('Viaje no encontrado');
-  if (trip.status !== TripStatus.PUBLISHED) {
-    throw new BadRequestException('Este viaje no está disponible');
-  }
+    if (!trip) throw new NotFoundException('Viaje no encontrado');
+    if (trip.status !== TripStatus.PUBLISHED) {
+      throw new BadRequestException('Este viaje no está disponible');
+    }
 
-  const availableSeats = trip.capacity - trip.bookedSeats;
-  if (dto.passengers.length > availableSeats) {
-    throw new BadRequestException(`Solo quedan ${availableSeats} cupos disponibles`);
-  }
+    const availableSeats = trip.capacity - trip.bookedSeats;
+    if (dto.passengers.length > availableSeats) {
+      throw new BadRequestException(
+        `Solo quedan ${availableSeats} cupos disponibles`,
+      );
+    }
 
-  const adults = dto.passengers.filter(
-    (p) => p.type === PassengerType.ADULT || p.type === PassengerType.INFANT,
-  );
-  const children = dto.passengers.filter((p) => p.type === PassengerType.CHILD);
+    this.assertRealPassengers(dto, userRole);
+    const totalAmount = calculateBookingTotal(trip, dto.passengers);
 
-  const totalAmount =
-    adults.length * Number(trip.price) +
-    children.length * Number(trip.priceChild ?? trip.price);
-
-  const booking = await this.prisma.booking.create({
-    data: {
-      userId: finalUserId,
-      tripId: dto.tripId,
-      totalAmount,
-      specialRequests: dto.specialRequests,
-      passengers: {
-        create: dto.passengers.map((p) => ({
-          ...p,
-          birthDate: new Date(p.birthDate),
-        })),
+    const booking = await this.prisma.booking.create({
+      data: {
+        userId: finalUserId,
+        tripId: dto.tripId,
+        status: BookingStatus.PENDING,
+        totalAmount,
+        specialRequests: dto.specialRequests,
+        passengers: {
+          create: dto.passengers.map((p) => ({
+            ...p,
+            birthDate: new Date(p.birthDate),
+          })),
+        },
       },
-    },
-    include: BOOKING_INCLUDE,
-  });
+      include: BOOKING_INCLUDE,
+    });
 
-  return booking;
-}
+    return booking;
+  }
+
   async update(
     id: string,
     dto: UpdateBookingDto,
@@ -208,7 +215,11 @@ export class BookingsService {
           data.status = BookingStatus.CANCELLED;
           data.cancelledAt = new Date();
           if (current.status === BookingStatus.CONFIRMED) {
-            await this.releaseSeats(tx, current.tripId, current.passengers.length);
+            await this.releaseSeats(
+              tx,
+              current.tripId,
+              current.passengers.length,
+            );
           }
         } else {
           data.status = dto.status;
@@ -223,7 +234,28 @@ export class BookingsService {
     });
   }
 
-  private async releaseSeats(tx: Prisma.TransactionClient, tripId: string, count: number) {
+  private assertRealPassengers(dto: CreateBookingDto, userRole: Role) {
+    dto.passengers.forEach((passenger, index) => {
+      if (/^PENDIENTE-/i.test(passenger.documentNumber.trim())) {
+        throw new BadRequestException(
+          'Ingresa el documento real de cada pasajero',
+        );
+      }
+      if (index === 0 && userRole === Role.CLIENT) {
+        if (!passenger.email || !passenger.phone?.trim()) {
+          throw new BadRequestException(
+            'El titular debe incluir correo y teléfono',
+          );
+        }
+      }
+    });
+  }
+
+  private async releaseSeats(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    count: number,
+  ) {
     await tx.$executeRaw(
       Prisma.sql`UPDATE trips SET "bookedSeats" = GREATEST(0, "bookedSeats" - ${count}) WHERE id = ${tripId}`,
     );

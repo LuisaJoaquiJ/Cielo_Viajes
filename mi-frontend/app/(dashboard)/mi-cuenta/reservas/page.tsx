@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Calendar, MapPin, Users, ArrowRight, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { bookingsApi } from '@/lib/api'
+import BookingDocuments from '@/components/bookings/BookingDocuments'
 import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS } from '@/lib/utils'
 import type { Booking } from '@/types'
 
@@ -75,12 +76,16 @@ export default function MyBookingsPage() {
                     <div className="text-right shrink-0">
                       <p className="font-display text-2xl font-bold text-sky-600">{formatCurrency(booking.totalAmount)}</p>
                       {booking.payment && (
-                        <p className="text-xs text-slate-400 font-body mt-1">{booking.payment.status === 'APPROVED' ? '✅ Pagado' : '⏳ Pendiente'}</p>
+                        <p className="text-xs text-slate-400 font-body mt-1">{booking.payment.status === 'APPROVED' ? 'PAGADA' : 'PENDIENTE'}</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 mt-4">
+                  <div className="flex flex-wrap items-center gap-3 mt-4">
+                    <BookingDocuments
+                      bookingId={booking.id}
+                      paid={booking.status === 'CONFIRMED' && booking.payment?.status === 'APPROVED'}
+                    />
                     {booking.status === 'PENDING' && (
                       <Link href={`/checkout/${booking.id}`} className="btn-primary text-sm py-2">
                         Completar pago <ArrowRight size={14} />
