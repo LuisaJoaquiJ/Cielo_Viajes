@@ -31,8 +31,9 @@ type WompiEvent = {
  *    Sandbox: https://sandbox.wompi.co/v1/payment_links
  *    Producción: https://production.wompi.co/v1/payment_links
  *    Authorization: Bearer WOMPI_PRIVATE_KEY
- * 4. Guarda el id del link en externalId. El webhook de abajo ya verifica el checksum
- *    y PaymentsService.markPaymentApproved confirma la reserva.
+ * 4. Guarda el id del link en externalId. El webhook verifica el checksum y, si la
+ *    referencia no viene firmada, la lee con GET /v1/transactions/{id}. Esa referencia
+ *    CIELO-<código> es la que ya está en el pago y confirma la reserva.
  * No actives PAYMENTS_SIMULATION_ENABLED en producción.
  */
 export class WompiPaymentProvider implements PaymentProviderPort {
@@ -49,7 +50,9 @@ export class WompiPaymentProvider implements PaymentProviderPort {
     );
   }
 
-  verifyWebhook(request: WebhookRequest): NormalizedPaymentEvent {
+  async verifyWebhook(
+    request: WebhookRequest,
+  ): Promise<NormalizedPaymentEvent> {
     const secret = this.config.get<string>('payments.wompi.eventsSecret') ?? '';
     if (!secret) {
       throw new ForbiddenException('Falta WOMPI_EVENTS_SECRET.');
@@ -77,16 +80,21 @@ export class WompiPaymentProvider implements PaymentProviderPort {
     const transaction = event.data?.transaction ?? {};
     const signed = new Set(properties);
     const id = signed.has('transaction.id') ? asText(transaction.id) : '';
-    const reference = signed.has('transaction.reference')
+    if (!id) {
+      throw new ForbiddenException(
+        'El evento de Wompi no firma el id de la transacción.',
+      );
+    }
+    let reference = signed.has('transaction.reference')
       ? asText(transaction.reference)
       : '';
-    const status = signed.has('transaction.status')
+    let status = signed.has('transaction.status')
       ? asText(transaction.status).toUpperCase()
       : '';
-    if (!id && !reference) {
-      throw new ForbiddenException(
-        'El evento de Wompi no firma el id ni la referencia de la transacción.',
-      );
+    if (!reference) {
+      const remote = await this.fetchTransaction(id);
+      reference = remote.reference;
+      status = remote.status;
     }
 
     return {
@@ -99,6 +107,41 @@ export class WompiPaymentProvider implements PaymentProviderPort {
       idempotencyKey: `${id || reference}:${event.sent_at ?? timestamp}:${status}`,
       raw: request.payload,
     };
+  }
+
+  /**
+   * La referencia CIELO-… no suele venir en la firma. Se pide a Wompi con el id
+   * firmado y la llave privada, nunca se copia del JSON del webhook.
+   */
+  private async fetchTransaction(id: string) {
+    const privateKey =
+      this.config.get<string>('payments.wompi.privateKey') ?? '';
+    if (!privateKey) {
+      throw new ForbiddenException(
+        'Falta WOMPI_PRIVATE_KEY para leer la transacción firmada.',
+      );
+    }
+    const host = privateKey.includes('_test_')
+      ? 'https://sandbox.wompi.co'
+      : 'https://production.wompi.co';
+    const response = await fetch(
+      `${host}/v1/transactions/${encodeURIComponent(id)}`,
+      { headers: { Authorization: `Bearer ${privateKey}` } },
+    );
+    if (!response.ok) {
+      throw new ForbiddenException('Wompi no confirmó la transacción.');
+    }
+    const body = (await response.json()) as {
+      data?: { reference?: unknown; status?: unknown };
+    };
+    const reference = asText(body.data?.reference);
+    const status = asText(body.data?.status).toUpperCase();
+    if (!reference) {
+      throw new ForbiddenException(
+        'La transacción de Wompi no trae referencia.',
+      );
+    }
+    return { reference, status };
   }
 
   /** Cuerpo listo para POST /v1/payment_links. amount va en centavos. */

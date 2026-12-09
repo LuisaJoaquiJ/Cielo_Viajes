@@ -48,7 +48,9 @@ export interface NormalizedPaymentEvent {
 export interface PaymentProviderPort {
   readonly name: PaymentProviderName;
   createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult>;
-  verifyWebhook(request: WebhookRequest): NormalizedPaymentEvent;
+  verifyWebhook(
+    request: WebhookRequest,
+  ): Promise<NormalizedPaymentEvent> | NormalizedPaymentEvent;
 }
 
 export function headerValue(

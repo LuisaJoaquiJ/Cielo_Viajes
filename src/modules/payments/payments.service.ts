@@ -323,7 +323,7 @@ export class PaymentsService {
       );
     }
 
-    const event = this.providers.get(providerName).verifyWebhook({
+    const event = await this.providers.get(providerName).verifyWebhook({
       rawBody,
       headers,
       payload,
