@@ -891,6 +891,21 @@ const CSS = `
 }
 `
 
+function revealDelaySeconds(element: HTMLElement) {
+  const raw = getComputedStyle(element).getPropertyValue('--reveal-delay').trim()
+  const value = Number.parseFloat(raw)
+  if (!Number.isFinite(value) || value <= 0) return 0
+  return value / 1000
+}
+
+function collectReveals(node: Node, into: HTMLElement[]) {
+  if (!(node instanceof HTMLElement)) return
+  if (node.matches('.reveal, .reveal-pop')) into.push(node)
+  node.querySelectorAll('.reveal, .reveal-pop').forEach((element) => {
+    into.push(element as HTMLElement)
+  })
+}
+
 /* ─── PAGE ───────────────────────────────────────────────────────────── */
 export default function CieloViajesHome({
   featuredTrips,
@@ -941,11 +956,18 @@ export default function CieloViajesHome({
       gsap.registerPlugin(ScrollTrigger)
 
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduceMotion) {
+      const markInView = () => {
         root.querySelectorAll('.reveal,.reveal-pop').forEach(element => element.classList.add('in-view'))
+      }
+      if (reduceMotion) {
+        markInView()
+        const observer = new MutationObserver(markInView)
+        observer.observe(root, { childList: true, subtree: true })
+        cleanup = () => observer.disconnect()
         return
       }
 
+      const bound = new WeakSet<HTMLElement>()
       const context = gsap.context(() => {
         gsap.set('.reveal', { autoAlpha: 0, y: 46, filter: 'blur(10px)' })
         gsap.set('.reveal-pop', { autoAlpha: 0, y: 34, scale: 0.94, filter: 'blur(10px)' })
@@ -967,8 +989,11 @@ export default function CieloViajesHome({
             '-=0.35'
           )
 
-        gsap.utils.toArray<HTMLElement>('.reveal,.reveal-pop').forEach((element) => {
+        const bindReveal = (element: HTMLElement) => {
+          if (bound.has(element)) return
+          bound.add(element)
           const isPop = element.classList.contains('reveal-pop')
+          const delay = element.closest('#opiniones') ? revealDelaySeconds(element) : 0
           gsap.to(element, {
             autoAlpha: 1,
             y: 0,
@@ -976,6 +1001,7 @@ export default function CieloViajesHome({
             filter: 'blur(0px)',
             duration: isPop ? 0.85 : 0.95,
             ease: isPop ? 'back.out(1.35)' : 'power3.out',
+            ...(delay > 0 ? { delay } : {}),
             scrollTrigger: {
               trigger: element,
               start: 'top 86%',
@@ -983,6 +1009,10 @@ export default function CieloViajesHome({
               onEnter: () => element.classList.add('in-view'),
             },
           })
+        }
+
+        gsap.utils.toArray<HTMLElement>('.reveal,.reveal-pop').forEach((element) => {
+          bindReveal(element)
         })
 
         gsap.utils.toArray<HTMLElement>('.destinations-grid > *, .features-grid > *').forEach((element, index) => {
@@ -1002,7 +1032,42 @@ export default function CieloViajesHome({
         })
       }, root)
 
+      const observeNewReveals = new MutationObserver((mutations) => {
+        const fresh: HTMLElement[] = []
+        mutations.forEach((mutation) => {
+          mutation.addedNodes.forEach((node) => collectReveals(node, fresh))
+        })
+        fresh.forEach((element) => {
+          if (bound.has(element)) return
+          bound.add(element)
+          context.add(() => {
+            const isPop = element.classList.contains('reveal-pop')
+            gsap.set(element, isPop
+              ? { autoAlpha: 0, y: 34, scale: 0.94, filter: 'blur(10px)' }
+              : { autoAlpha: 0, y: 46, filter: 'blur(10px)' })
+            const delay = element.closest('#opiniones') ? revealDelaySeconds(element) : 0
+            gsap.to(element, {
+              autoAlpha: 1,
+              y: 0,
+              scale: 1,
+              filter: 'blur(0px)',
+              duration: isPop ? 0.85 : 0.95,
+              ease: isPop ? 'back.out(1.35)' : 'power3.out',
+              ...(delay > 0 ? { delay } : {}),
+              scrollTrigger: {
+                trigger: element,
+                start: 'top 86%',
+                once: true,
+                onEnter: () => element.classList.add('in-view'),
+              },
+            })
+          })
+        })
+      })
+      observeNewReveals.observe(root, { childList: true, subtree: true })
+
       cleanup = () => {
+        observeNewReveals.disconnect()
         context.revert()
         ScrollTrigger.getAll().forEach(trigger => trigger.kill())
       }

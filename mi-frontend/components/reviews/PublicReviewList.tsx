@@ -109,7 +109,7 @@ export function PublicReviewList({
 
   if (status === 'error') {
     return (
-      <div className="cv-review-track is-single">
+      <div className="cv-review-track is-single reveal" style={{ '--reveal-delay': '120ms' } as React.CSSProperties}>
         <article className="cv-review-slide">
           <div className="cv-review-card">
             <p className="cv-review-empty">
@@ -123,7 +123,7 @@ export function PublicReviewList({
 
   if (reviews.length === 0) {
     return (
-      <div className="cv-review-track is-single">
+      <div className="cv-review-track is-single reveal" style={{ '--reveal-delay': '120ms' } as React.CSSProperties}>
         <article className="cv-review-slide">
           <div className="cv-review-card">
             <h3 className="cv-d cv-review-empty-title">Todavía no hay opiniones publicadas</h3>
@@ -162,7 +162,8 @@ export function PublicReviewList({
 
   return (
     <div
-      className={paged ? 'cv-review-carousel is-paged' : 'cv-review-carousel'}
+      className={`${paged ? 'cv-review-carousel is-paged' : 'cv-review-carousel'} reveal`}
+      style={{ '--reveal-delay': '120ms' } as React.CSSProperties}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       onFocusCapture={() => setFocused(true)}
@@ -191,8 +192,8 @@ export function PublicReviewList({
         aria-label="Opiniones de clientes"
         aria-roledescription={paged ? 'carrusel' : undefined}
       >
-        {reviews.map((review) => (
-          <ReviewCard key={review.id} review={review} />
+        {reviews.map((review, cardIndex) => (
+          <ReviewCard key={review.id} review={review} index={cardIndex} />
         ))}
       </div>
 
@@ -288,10 +289,13 @@ function nearestSlide(track: HTMLDivElement) {
   return closest
 }
 
-function ReviewCard({ review }: { review: Review }) {
+function ReviewCard({ review, index }: { review: Review; index: number }) {
   const name = review.customerName?.trim() || 'Cliente'
   return (
-    <article className="cv-review-slide">
+    <article
+      className="cv-review-slide reveal-pop"
+      style={{ '--reveal-delay': `${index * 110}ms` } as React.CSSProperties}
+    >
       <div className="cv-review-card">
         <div className="cv-review-card-top">
           <div className="cv-review-person">

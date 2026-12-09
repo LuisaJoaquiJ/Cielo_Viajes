@@ -141,7 +141,7 @@ export function HomeReviewsSection() {
     <section id="opiniones" className="cv-reviews" aria-labelledby="opiniones-titulo">
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <div className="cv-reviews-inner">
-        <div className="cv-reviews-head">
+        <div className="cv-reviews-head reveal" style={{ '--reveal-delay': '0ms' } as React.CSSProperties}>
           <div>
             <p className="cv-review-kicker">OPINIONES</p>
             <h2 id="opiniones-titulo" className="cv-d cv-review-heading">
@@ -159,7 +159,7 @@ export function HomeReviewsSection() {
 
         <PublicReviewList reloadKey={reloadKey} paused={open} />
 
-        <div className="cv-review-cta">
+        <div className="cv-review-cta reveal" style={{ '--reveal-delay': '240ms' } as React.CSSProperties}>
           <button
             type="button"
             className="btn-p"
