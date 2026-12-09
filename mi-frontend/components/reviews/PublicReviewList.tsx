@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { reviewsApi } from '@/lib/api'
 import type { Review } from '@/types'
@@ -18,8 +18,9 @@ export function PublicReviewList({
   const [reviews, setReviews] = useState<Review[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [index, setIndex] = useState(0)
-  const [maxIndex, setMaxIndex] = useState(0)
   const [overflow, setOverflow] = useState(false)
+  const [forwardIndex, setForwardIndex] = useState<number | null>(null)
+  const [backIndex, setBackIndex] = useState(0)
   const [hovering, setHovering] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pointing, setPointing] = useState(false)
@@ -28,6 +29,7 @@ export function PublicReviewList({
   const trackRef = useRef<HTMLDivElement>(null)
   const carouselRef = useRef<HTMLDivElement>(null)
   const scrollTargetRef = useRef<number | null>(null)
+  const indexRef = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -37,8 +39,8 @@ export function PublicReviewList({
         const next = items ?? []
         setReviews(next)
         setStatus('ready')
+        indexRef.current = 0
         setIndex(0)
-        setMaxIndex(Math.max(0, next.length - 1))
       })
       .catch(() => {
         if (!active) return
@@ -53,17 +55,27 @@ export function PublicReviewList({
     const track = trackRef.current
     if (!track || status !== 'ready' || reviews.length === 0) return
 
+    const syncStops = (current: number) => {
+      setForwardIndex(stepForward(track, current))
+      setBackIndex(stepBack(track, current))
+    }
     const measure = () => {
       setOverflow(track.scrollWidth > track.clientWidth + 2)
-      setMaxIndex(Math.max(0, track.children.length - 1))
+      syncStops(indexRef.current)
     }
     const onScroll = () => {
-      const next = nearestSlide(track)
-      if (scrollTargetRef.current != null) {
-        if (next === scrollTargetRef.current) scrollTargetRef.current = null
+      const pending = scrollTargetRef.current
+      if (pending != null) {
+        if (Math.abs(track.scrollLeft - scrollLeftFor(track, pending)) <= 2) {
+          scrollTargetRef.current = null
+        }
         return
       }
-      setIndex((current) => (current === next ? current : next))
+      const next = indexForScroll(track)
+      if (indexRef.current === next) return
+      indexRef.current = next
+      setIndex(next)
+      syncStops(next)
     }
     const observer = new ResizeObserver(measure)
     observer.observe(track)
@@ -77,19 +89,38 @@ export function PublicReviewList({
   const canSlide = overflow && reviews.length > 1
   const autoplay = canSlide && !reduceMotion && !paused && !hovering && !focused && !pointing && !tabHidden
 
+  const moveTo = useCallback((track: HTMLDivElement, next: number) => {
+    const limit = Math.max(0, track.children.length - 1)
+    const target = Math.max(0, Math.min(limit, next))
+    const left = scrollLeftFor(track, target)
+    if (Math.abs(track.scrollLeft - left) <= 2) {
+      scrollTargetRef.current = null
+    } else {
+      scrollTargetRef.current = target
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      track.scrollTo({ left, behavior })
+    }
+    indexRef.current = target
+    setIndex(target)
+    setForwardIndex(stepForward(track, target))
+    setBackIndex(stepBack(track, target))
+    window.requestAnimationFrame(() => {
+      const root = carouselRef.current
+      if (root && !root.contains(document.activeElement)) setFocused(false)
+    })
+  }, [])
+
   useEffect(() => {
     if (!autoplay) return
     const id = window.setTimeout(() => {
       const track = trackRef.current
       if (!track) return
-      const limit = Math.max(0, track.children.length - 1)
-      const next = index >= limit ? 0 : index + 1
-      scrollTargetRef.current = next
-      scrollTrack(track, next)
-      setIndex(next)
+      const next = stepForward(track, index)
+      const dest = next == null ? 0 : next
+      moveTo(track, dest)
     }, AUTOPLAY_MS)
     return () => window.clearTimeout(id)
-  }, [autoplay, index])
+  }, [autoplay, index, moveTo])
 
   useEffect(() => {
     const root = carouselRef.current
@@ -155,26 +186,20 @@ export function PublicReviewList({
   function scrollTo(next: number) {
     const track = trackRef.current
     if (!track) return
-    const limit = Math.max(0, track.children.length - 1)
-    const target = Math.max(0, Math.min(limit, next))
-    scrollTargetRef.current = target
-    scrollTrack(track, target)
-    setIndex(target)
-    window.requestAnimationFrame(() => {
-      const root = carouselRef.current
-      if (root && !root.contains(document.activeElement)) setFocused(false)
-    })
+    moveTo(track, next)
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (!paged) return
+    const track = trackRef.current
+    if (!paged || !track) return
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      scrollTo(index + 1)
+      const next = stepForward(track, index)
+      if (next != null) scrollTo(next)
     }
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      scrollTo(index - 1)
+      scrollTo(stepBack(track, index))
     }
   }
 
@@ -199,8 +224,8 @@ export function PublicReviewList({
           type="button"
           className="cv-review-arrow is-prev"
           aria-label="Opinión anterior"
-          disabled={index <= 0}
-          onClick={() => scrollTo(index - 1)}
+          disabled={backIndex === index}
+          onClick={() => scrollTo(backIndex)}
         >
           <ChevronLeft size={22} />
         </button>
@@ -224,8 +249,8 @@ export function PublicReviewList({
           type="button"
           className="cv-review-arrow is-next"
           aria-label="Opinión siguiente"
-          disabled={index >= maxIndex}
-          onClick={() => scrollTo(index + 1)}
+          disabled={forwardIndex == null}
+          onClick={() => { if (forwardIndex != null) scrollTo(forwardIndex) }}
         >
           <ChevronRight size={22} />
         </button>
@@ -272,32 +297,50 @@ function useDocumentHidden() {
   )
 }
 
-function scrollTrack(track: HTMLDivElement, next: number) {
-  const slide = track.children.item(next) as HTMLElement | null
-  if (!slide) return
-  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+function scrollLeftFor(track: HTMLDivElement, index: number) {
+  const slide = track.children.item(index) as HTMLElement | null
+  if (!slide) return 0
   const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
-  const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
-  track.scrollTo({ left: Math.min(maxScroll, Math.max(0, left)), behavior })
+  const raw = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
+  return Math.min(maxScroll, Math.max(0, raw))
 }
 
-function nearestSlide(track: HTMLDivElement) {
-  const slides = Array.from(track.children) as HTMLElement[]
-  if (slides.length === 0) return 0
-  const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
-  if (maxScroll > 0 && track.scrollLeft >= maxScroll - 2) return slides.length - 1
+function samePlace(a: number, b: number) {
+  return Math.abs(a - b) <= 2
+}
 
-  const origin = track.getBoundingClientRect().left
-  let closest = 0
-  let best = Number.POSITIVE_INFINITY
-  slides.forEach((slide, slideIndex) => {
-    const delta = Math.abs(slide.getBoundingClientRect().left - origin)
-    if (delta < best) {
-      best = delta
-      closest = slideIndex
+function stepForward(track: HTMLDivElement, index: number) {
+  const here = scrollLeftFor(track, index)
+  const last = track.children.length - 1
+  for (let next = index + 1; next <= last; next += 1) {
+    if (!samePlace(scrollLeftFor(track, next), here)) return next
+  }
+  return null
+}
+
+function stepBack(track: HTMLDivElement, index: number) {
+  const here = scrollLeftFor(track, index)
+  for (let previous = index - 1; previous >= 0; previous -= 1) {
+    if (!samePlace(scrollLeftFor(track, previous), here)) return previous
+  }
+  return index
+}
+
+function indexForScroll(track: HTMLDivElement) {
+  const last = track.children.length - 1
+  let best = 0
+  let bestDelta = Number.POSITIVE_INFINITY
+  const position = track.scrollLeft
+  for (let current = 0; current <= last; current += 1) {
+    const delta = Math.abs(scrollLeftFor(track, current) - position)
+    if (delta < bestDelta - 0.5) {
+      best = current
+      bestDelta = delta
+    } else if (Math.abs(delta - bestDelta) <= 0.5) {
+      best = current
     }
-  })
-  return closest
+  }
+  return best
 }
 
 function ReviewCard({ review, index }: { review: Review; index: number }) {
