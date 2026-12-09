@@ -6,7 +6,7 @@ import { PaymentsService } from './payments.service';
 describe('Pagos', () => {
   const prisma = {
     booking: { findUnique: jest.fn() },
-    payment: { create: jest.fn(), findUnique: jest.fn() },
+    payment: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
   };
   const service = new PaymentsService(prisma as never);
 
@@ -50,6 +50,41 @@ describe('Pagos', () => {
     await expect(
       service.findOneForActor('pay-1', 'otro', Role.CLIENT),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('un admin puede aprobar el pago pendiente que dejo el cliente', async () => {
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: 'PENDING',
+      totalAmount: 1000,
+      bookingCode: 'abc',
+      payment: { id: 'pay-1', status: PaymentStatus.PENDING, method: 'CASH' },
+    });
+    prisma.payment.update.mockImplementation(
+      ({ data }: { data: { status: PaymentStatus } }) => data,
+    );
+
+    await service.initiate('admin-1', { bookingId: 'b1' }, Role.ADMIN);
+
+    const updated = prisma.payment.update.mock.calls[0] as
+      | [{ data: { status: PaymentStatus } }]
+      | undefined;
+    expect(updated?.[0].data.status).toBe(PaymentStatus.APPROVED);
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('un agente no aprueba un pago que ya estaba pendiente', async () => {
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: 'PENDING',
+      payment: { id: 'pay-1', status: PaymentStatus.PENDING },
+    });
+
+    await service.initiate('agent-1', { bookingId: 'b1' }, Role.AGENT);
+
+    expect(prisma.payment.update).not.toHaveBeenCalled();
   });
 
   it('el webhook no cambia ningun pago', () => {

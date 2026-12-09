@@ -86,6 +86,22 @@ export class PaymentsService {
     }
 
     if (booking.payment) {
+      if (role === Role.ADMIN && booking.payment.status === PaymentStatus.PENDING) {
+        const payment = await this.prisma.payment.update({
+          where: { id: booking.payment.id },
+          data: {
+            status: PaymentStatus.APPROVED,
+            paidAt: new Date(),
+            ...(dto.method ? { method: dto.method } : {}),
+          },
+        });
+        return {
+          payment,
+          redirectUrl: null,
+          message: 'Pago registrado.',
+        };
+      }
+
       return {
         payment: booking.payment,
         redirectUrl: null,

@@ -15,6 +15,8 @@ describe('BookingsService reglas de estado y cupos', () => {
   const tx = {
     booking: { findUnique: jest.fn(), update: jest.fn() },
     trip: { findUnique: jest.fn(), update: jest.fn() },
+    $queryRaw: jest.fn(),
+    $executeRaw: jest.fn(),
   };
   const prisma = {
     booking: { findUnique: jest.fn() },
@@ -101,7 +103,6 @@ describe('BookingsService reglas de estado y cupos', () => {
     tx.booking.findUnique
       .mockResolvedValueOnce(confirmed)
       .mockResolvedValueOnce({ ...confirmed, status: BookingStatus.CANCELLED });
-    tx.trip.findUnique.mockResolvedValue({ id: 't1', bookedSeats: 5 });
 
     await service.cancel('b1', 'client-1', 'cambio de planes');
     await service.update(
@@ -111,11 +112,8 @@ describe('BookingsService reglas de estado y cupos', () => {
       Role.ADMIN,
     );
 
-    expect(tx.trip.update).toHaveBeenCalledTimes(1);
-    expect(tx.trip.update).toHaveBeenCalledWith({
-      where: { id: 't1' },
-      data: { bookedSeats: 3 },
-    });
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.trip.update).not.toHaveBeenCalled();
   });
 
   it('un cliente no puede leer la reserva de otra persona', async () => {
