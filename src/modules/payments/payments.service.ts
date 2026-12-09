@@ -332,6 +332,12 @@ export class PaymentsService {
     const payment = await this.findPaymentForEvent(event);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // El FOR UPDATE va antes del insert: el insert del evento toma
+        // FOR KEY SHARE sobre el pago por la llave foránea. Si dos webhooks
+        // distintos suben ese bloqueo a FOR UPDATE, Postgres los deja en deadlock.
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`,
+        );
         await tx.paymentEvent.create({
           data: {
             provider: providerName,
@@ -343,9 +349,6 @@ export class PaymentsService {
 
         if (!event.approved) {
           if (event.rejected) {
-            await tx.$queryRaw(
-              Prisma.sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`,
-            );
             const current = await tx.payment.findUnique({
               where: { id: payment.id },
             });
