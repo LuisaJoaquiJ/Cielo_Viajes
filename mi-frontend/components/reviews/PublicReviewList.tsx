@@ -26,6 +26,8 @@ export function PublicReviewList({
   const reduceMotion = usePrefersReducedMotion()
   const tabHidden = useDocumentHidden()
   const trackRef = useRef<HTMLDivElement>(null)
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const scrollTargetRef = useRef<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -36,7 +38,7 @@ export function PublicReviewList({
         setReviews(next)
         setStatus('ready')
         setIndex(0)
-        setMaxIndex(Math.max(0, next.length - assumedVisible()))
+        setMaxIndex(Math.max(0, next.length - 1))
       })
       .catch(() => {
         if (!active) return
@@ -53,10 +55,14 @@ export function PublicReviewList({
 
     const measure = () => {
       setOverflow(track.scrollWidth > track.clientWidth + 2)
-      setMaxIndex(maxStartIndex(track))
+      setMaxIndex(Math.max(0, track.children.length - 1))
     }
     const onScroll = () => {
       const next = nearestSlide(track)
+      if (scrollTargetRef.current != null) {
+        if (next === scrollTargetRef.current) scrollTargetRef.current = null
+        return
+      }
       setIndex((current) => (current === next ? current : next))
     }
     const observer = new ResizeObserver(measure)
@@ -76,13 +82,20 @@ export function PublicReviewList({
     const id = window.setTimeout(() => {
       const track = trackRef.current
       if (!track) return
-      const current = nearestSlide(track)
-      const limit = maxStartIndex(track)
-      scrollTrack(track, current >= limit ? 0 : current + 1)
-      setIndex(current >= limit ? 0 : current + 1)
+      const limit = Math.max(0, track.children.length - 1)
+      const next = index >= limit ? 0 : index + 1
+      scrollTargetRef.current = next
+      scrollTrack(track, next)
+      setIndex(next)
     }, AUTOPLAY_MS)
     return () => window.clearTimeout(id)
   }, [autoplay, index])
+
+  useEffect(() => {
+    const root = carouselRef.current
+    if (!root || root.contains(document.activeElement)) return
+    setFocused(false)
+  }, [index])
 
   useEffect(() => {
     if (!pointing) return
@@ -142,10 +155,15 @@ export function PublicReviewList({
   function scrollTo(next: number) {
     const track = trackRef.current
     if (!track) return
-    const limit = maxStartIndex(track)
+    const limit = Math.max(0, track.children.length - 1)
     const target = Math.max(0, Math.min(limit, next))
+    scrollTargetRef.current = target
     scrollTrack(track, target)
     setIndex(target)
+    window.requestAnimationFrame(() => {
+      const root = carouselRef.current
+      if (root && !root.contains(document.activeElement)) setFocused(false)
+    })
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -162,6 +180,7 @@ export function PublicReviewList({
 
   return (
     <div
+      ref={carouselRef}
       className={`${paged ? 'cv-review-carousel is-paged' : 'cv-review-carousel'} reveal`}
       style={{ '--reveal-delay': '120ms' } as React.CSSProperties}
       onMouseEnter={() => setHovering(true)}
@@ -170,7 +189,10 @@ export function PublicReviewList({
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
       }}
-      onPointerDown={() => setPointing(true)}
+      onPointerDown={() => {
+        scrollTargetRef.current = null
+        setPointing(true)
+      }}
     >
       {paged && (
         <button
@@ -250,32 +272,21 @@ function useDocumentHidden() {
   )
 }
 
-function assumedVisible() {
-  if (typeof window === 'undefined') return 2
-  return window.matchMedia('(max-width: 760px)').matches ? 1 : 2
-}
-
 function scrollTrack(track: HTMLDivElement, next: number) {
   const slide = track.children.item(next) as HTMLElement | null
   if (!slide) return
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-  const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
-  track.scrollTo({ left, behavior })
-}
-
-function maxStartIndex(track: HTMLDivElement) {
-  const slides = Array.from(track.children) as HTMLElement[]
   const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
-  let last = 0
-  slides.forEach((slide, slideIndex) => {
-    const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
-    if (left <= maxScroll + 1) last = slideIndex
-  })
-  return last
+  const left = slide.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
+  track.scrollTo({ left: Math.min(maxScroll, Math.max(0, left)), behavior })
 }
 
 function nearestSlide(track: HTMLDivElement) {
   const slides = Array.from(track.children) as HTMLElement[]
+  if (slides.length === 0) return 0
+  const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+  if (maxScroll > 0 && track.scrollLeft >= maxScroll - 2) return slides.length - 1
+
   const origin = track.getBoundingClientRect().left
   let closest = 0
   let best = Number.POSITIVE_INFINITY
