@@ -11,6 +11,8 @@ En los dos casos el cliente ve el mismo mensaje de agradecimiento. La respuesta 
 
 No hace falta iniciar sesión para opinar. Si la petición trae un JWT válido, la opinión queda ligada a esa cuenta. Un token vencido no bloquea el envío. Para frenar spam hay un límite por IP (por defecto 5 opiniones por hora, en memoria de ese proceso) y un campo oculto `company`: si viene con texto, no se guarda nada y la respuesta sigue siendo el agradecimiento.
 
+La IP es la que Express ya resolvió (`req.ip`), nunca el primer valor de `X-Forwarded-For`, porque ese lo puede inventar quien envía el formulario. El límite se comprueba antes de leer las fotos, así un envío de más no reserva memoria. En local no hace falta nada más. En Render hay un proxy delante: pon `TRUST_PROXY=1` para que Express use el salto que añade la plataforma (el de la derecha) y ignore los que vengan escritos por delante. `TRUST_PROXY=true` no se acepta, porque confiaría en todos los saltos.
+
 ## Dónde está cada parte
 
 | Pieza | Ruta |
@@ -81,4 +83,4 @@ El frontend no necesita variables nuevas. Las fotos llegan con una URL absoluta.
 3. Vercel no guarda las fotos. No hace falta una variable nueva allí, salvo que la URL del API cambie.
 4. Reinicia el API después de cambiar las variables. `REVIEW_MAX_PHOTOS` y el límite de peso se leen al arrancar.
 
-El límite de envíos vive en la memoria del proceso. Si más adelante hay varias instancias del API, cada una cuenta por separado. Para este tamaño de agencia, con una instancia, es suficiente.
+El límite de envíos vive en la memoria del proceso y usa la IP de la conexión (o la que deja el proxy si `TRUST_PROXY=1`). Si más adelante hay varias instancias del API, cada una cuenta por separado. Para este tamaño de agencia, con una instancia, es suficiente.

@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REVIEW_THANK_YOU_MESSAGE } from './review.constants';
-import { ReviewRateLimiter } from './review-rate-limiter';
 import { ReviewsService, type UploadedImage } from './reviews.service';
 import type { ObjectStorage } from './storage/object-storage';
 
@@ -29,7 +28,6 @@ describe('ReviewsService create', () => {
     >(() =>
       Promise.resolve({ key: 'photo.jpg', url: 'http://localhost/photo.jpg' }),
     );
-    const assertAllowed = jest.fn();
     const prisma = {
       review: { create },
       user: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -44,10 +42,9 @@ describe('ReviewsService create', () => {
     const service = new ReviewsService(
       prisma as unknown as PrismaService,
       storage,
-      { assertAllowed } as unknown as ReviewRateLimiter,
     );
 
-    return { service, create, save, assertAllowed };
+    return { service, create, save };
   }
 
   const base = {
@@ -75,7 +72,6 @@ describe('ReviewsService create', () => {
         } as never,
         [],
         null,
-        '10.0.0.8',
       );
 
       expect(result).toEqual({ message: REVIEW_THANK_YOU_MESSAGE });
@@ -90,18 +86,16 @@ describe('ReviewsService create', () => {
   );
 
   it('no guarda la opinión si el campo trampa viene lleno y responde igual', async () => {
-    const { service, create, assertAllowed } = setup();
+    const { service, create } = setup();
 
     const result = await service.create(
       { ...base, rating: 5, company: 'http://spam.test' },
       [],
       null,
-      '10.0.0.9',
     );
 
     expect(result).toEqual({ message: REVIEW_THANK_YOU_MESSAGE });
     expect(create).not.toHaveBeenCalled();
-    expect(assertAllowed).toHaveBeenCalledWith('10.0.0.9');
   });
 
   it('rechaza un archivo que no es una imagen aunque termine en .jpg', async () => {
@@ -112,7 +106,7 @@ describe('ReviewsService create', () => {
     };
 
     await expect(
-      service.create({ ...base, rating: 5 }, [fake], null, '10.0.0.1'),
+      service.create({ ...base, rating: 5 }, [fake], null),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(save).not.toHaveBeenCalled();
   });
@@ -124,7 +118,7 @@ describe('ReviewsService create', () => {
       size: 6,
     };
 
-    await service.create({ ...base, rating: 5 }, [photo], 'user-1', '10.0.0.1');
+    await service.create({ ...base, rating: 5 }, [photo], 'user-1');
 
     expect(save).toHaveBeenCalledWith({
       buffer: photo.buffer,

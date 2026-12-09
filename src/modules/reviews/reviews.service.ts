@@ -17,7 +17,6 @@ import {
   REVIEW_MAX_PHOTOS,
   REVIEW_THANK_YOU_MESSAGE,
 } from './review.constants';
-import { ReviewRateLimiter } from './review-rate-limiter';
 import { isPublishedForRating, visibilityForRating } from './review-visibility';
 import type { ObjectStorage, StoredObject } from './storage/object-storage';
 import { OBJECT_STORAGE } from './storage/storage.factory';
@@ -68,7 +67,6 @@ export class ReviewsService {
   constructor(
     prisma: PrismaService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
-    private readonly rateLimiter: ReviewRateLimiter,
   ) {
     // PrismaService se construye con require() y pierde los tipos del cliente.
     this.db = prisma as unknown as PrismaClient;
@@ -105,10 +103,8 @@ export class ReviewsService {
     dto: CreateReviewDto,
     files: UploadedImage[],
     userId: string | null,
-    ip: string,
   ): Promise<{ message: string }> {
     if (dto.company?.trim()) {
-      this.rateLimiter.assertAllowed(ip);
       return { message: REVIEW_THANK_YOU_MESSAGE };
     }
 
@@ -118,8 +114,6 @@ export class ReviewsService {
     const accepted = this.validatePhotos(files);
     const visibility = visibilityForRating(dto.rating);
     const isPublished = isPublishedForRating(dto.rating);
-
-    this.rateLimiter.assertAllowed(ip);
 
     const stored: StoredObject[] = [];
     try {

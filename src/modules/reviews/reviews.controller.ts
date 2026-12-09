@@ -29,19 +29,10 @@ import { UpdateReviewFollowUpDto } from './dto/update-review-follow-up.dto';
 import { mimeFromFileName } from './image-signature';
 import { REVIEW_MAX_PHOTO_BYTES, REVIEW_MAX_PHOTOS } from './review.constants';
 import { ReviewUploadExceptionFilter } from './review-upload.filter';
+import { ReviewSubmitGuard } from './review-submit.guard';
 import { ReviewsService } from './reviews.service';
 import { OBJECT_STORAGE } from './storage/storage.factory';
 import type { ObjectStorage } from './storage/object-storage';
-
-export function clientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  if (typeof raw === 'string' && raw.trim()) {
-    return raw.split(',')[0].trim().slice(0, 80);
-  }
-
-  return (req.ip || 'unknown').slice(0, 80);
-}
 
 @Controller('reviews')
 @UseGuards(RolesGuard)
@@ -88,6 +79,7 @@ export class ReviewsController {
 
   @Public()
   @Post()
+  @UseGuards(ReviewSubmitGuard)
   @UseFilters(ReviewUploadExceptionFilter)
   @UseInterceptors(
     FilesInterceptor('photos', REVIEW_MAX_PHOTOS, {
@@ -104,7 +96,6 @@ export class ReviewsController {
       dto,
       files ?? [],
       await this.optionalUserId(req),
-      clientIp(req),
     );
   }
 

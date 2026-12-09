@@ -40,21 +40,31 @@ export class ReviewRateLimiter {
       60 * 60 * 1000,
     );
     const max = readPositiveInt(process.env.REVIEW_RATE_LIMIT_MAX, 5);
-    const allowed = takeRateLimitSlot(this.hits, key, now, windowMs, max);
+    const maxKeys = readPositiveInt(
+      process.env.REVIEW_RATE_LIMIT_MAX_KEYS,
+      5000,
+    );
 
-    if (this.hits.size > 5000) {
-      for (const [bucketKey, stamps] of this.hits) {
-        if (stamps.every((timestamp) => now - timestamp >= windowMs)) {
-          this.hits.delete(bucketKey);
-        }
+    for (const [bucketKey, stamps] of this.hits) {
+      if (stamps.every((timestamp) => now - timestamp >= windowMs)) {
+        this.hits.delete(bucketKey);
       }
     }
 
-    if (!allowed) {
-      throw new HttpException(
-        'Recibimos varias opiniones desde tu conexión. Espera un momento e inténtalo de nuevo.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+    const isNewKey = !this.hits.has(key);
+    if (isNewKey && this.hits.size >= maxKeys) {
+      this.reject();
     }
+
+    if (!takeRateLimitSlot(this.hits, key, now, windowMs, max)) {
+      this.reject();
+    }
+  }
+
+  private reject(): never {
+    throw new HttpException(
+      'Recibimos varias opiniones desde tu conexión. Espera un momento e inténtalo de nuevo.',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }
