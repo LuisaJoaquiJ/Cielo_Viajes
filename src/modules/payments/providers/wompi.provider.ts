@@ -91,15 +91,20 @@ export class WompiPaymentProvider implements PaymentProviderPort {
     let status = signed.has('transaction.status')
       ? asText(transaction.status).toUpperCase()
       : '';
+    let amount = signed.has('transaction.amount_in_cents')
+      ? centsToAmount(transaction.amount_in_cents)
+      : null;
     if (!reference) {
       const remote = await this.fetchTransaction(id);
       reference = remote.reference;
       status = remote.status;
+      amount = remote.amount;
     }
 
     return {
       externalId: id,
       externalReference: reference,
+      amount,
       providerStatus: status,
       approved: status === 'APPROVED',
       rejected:
@@ -132,7 +137,11 @@ export class WompiPaymentProvider implements PaymentProviderPort {
       throw new ForbiddenException('Wompi no confirmó la transacción.');
     }
     const body = (await response.json()) as {
-      data?: { reference?: unknown; status?: unknown };
+      data?: {
+        reference?: unknown;
+        status?: unknown;
+        amount_in_cents?: unknown;
+      };
     };
     const reference = asText(body.data?.reference);
     const status = asText(body.data?.status).toUpperCase();
@@ -141,7 +150,11 @@ export class WompiPaymentProvider implements PaymentProviderPort {
         'La transacción de Wompi no trae referencia.',
       );
     }
-    return { reference, status };
+    return {
+      reference,
+      status,
+      amount: centsToAmount(body.data?.amount_in_cents),
+    };
   }
 
   /** Cuerpo listo para POST /v1/payment_links. amount va en centavos. */
@@ -181,6 +194,12 @@ function readPath(source: Record<string, unknown>, property: string): string {
     current = (current as Record<string, unknown>)[key];
   }
   return asText(current);
+}
+
+function centsToAmount(value: unknown): number | null {
+  const cents = Number(asText(value));
+  if (!Number.isFinite(cents) || cents <= 0) return null;
+  return cents / 100;
 }
 
 function asText(value: unknown): string {

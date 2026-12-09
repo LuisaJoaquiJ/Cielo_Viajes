@@ -306,6 +306,37 @@ describe('Pagos', () => {
     expect(prisma.payment.create).not.toHaveBeenCalled();
   });
 
+  it('no guarda un externalId que mande el cliente', async () => {
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: 'PENDING',
+      payment: null,
+      totalAmount: 5000000,
+      bookingCode: 'cara',
+    });
+    let saved: { externalId?: string; externalReference?: string } | undefined;
+    prisma.payment.create.mockImplementation(
+      ({
+        data,
+      }: {
+        data: { externalId?: string; externalReference?: string };
+      }) => {
+        saved = data;
+        return data;
+      },
+    );
+
+    await service.initiate(
+      'client-1',
+      { bookingId: 'b1', externalId: 'tx-barata' } as never,
+      Role.CLIENT,
+    );
+
+    expect(saved?.externalId).toBeUndefined();
+    expect(saved?.externalReference).toBe('CIELO-cara');
+  });
+
   it('el webhook generico no cambia ningun pago', () => {
     const controller = new PaymentsController(service);
     expect(() => controller.webhook()).toThrow(ForbiddenException);

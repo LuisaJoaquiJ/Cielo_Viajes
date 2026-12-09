@@ -177,7 +177,6 @@ export class PaymentsService {
         userId: payerUserId,
         amount: booking.totalAmount,
         method: dto.method,
-        externalId: dto.externalId,
         externalReference: referenceFor(booking.bookingCode),
         provider: providerName,
         status: PaymentStatus.PENDING,
@@ -188,7 +187,6 @@ export class PaymentsService {
       const approved = await this.markPaymentApproved({
         paymentId: payment.id,
         method: dto.method,
-        externalId: dto.externalId,
         provider: providerName,
       });
       return this.checkoutResponse(
@@ -369,6 +367,18 @@ export class PaymentsService {
           };
         }
 
+        const locked = await tx.payment.findUnique({
+          where: { id: payment.id },
+        });
+        if (
+          event.amount != null &&
+          !sameMoney(locked?.amount, event.amount)
+        ) {
+          throw new BadRequestException(
+            'El monto cobrado no coincide con la reserva.',
+          );
+        }
+
         const approved = await this.applyApproval(tx, {
           paymentId: payment.id,
           externalId: event.externalId || undefined,
@@ -494,18 +504,34 @@ export class PaymentsService {
   }
 
   private async findPaymentForEvent(event: NormalizedPaymentEvent) {
-    const payment = await this.prisma.payment.findFirst({
-      where: {
-        OR: [
-          ...(event.externalReference
-            ? [{ externalReference: event.externalReference }]
-            : []),
-          ...(event.externalId ? [{ externalId: event.externalId }] : []),
-        ],
-      },
-    });
-    if (!payment)
+    if (event.externalReference) {
+      const payment = await this.prisma.payment.findFirst({
+        where: { externalReference: event.externalReference },
+      });
+      if (!payment) {
+        throw new NotFoundException('Pago no encontrado para ese aviso');
+      }
+      if (
+        event.externalId &&
+        payment.externalId &&
+        payment.externalId !== event.externalId
+      ) {
+        throw new ForbiddenException(
+          'El id del proveedor no coincide con esta reserva.',
+        );
+      }
+      return payment;
+    }
+
+    if (!event.externalId) {
       throw new NotFoundException('Pago no encontrado para ese aviso');
+    }
+    const payment = await this.prisma.payment.findFirst({
+      where: { externalId: event.externalId },
+    });
+    if (!payment) {
+      throw new NotFoundException('Pago no encontrado para ese aviso');
+    }
     return payment;
   }
 
@@ -591,6 +617,11 @@ export class PaymentsService {
 
 function referenceFor(bookingCode: string) {
   return `CIELO-${bookingCode}`;
+}
+
+function sameMoney(stored: unknown, charged: number) {
+  const value = Number(stored);
+  return Number.isFinite(value) && Math.abs(value - charged) < 0.5;
 }
 
 function toJson(value: unknown): Prisma.InputJsonValue {

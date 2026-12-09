@@ -34,6 +34,8 @@ export interface WebhookRequest {
 export interface NormalizedPaymentEvent {
   externalId: string;
   externalReference: string;
+  /** Monto cobrado según el proveedor. Null si el aviso no lo autentica. */
+  amount: number | null;
   providerStatus: string;
   approved: boolean;
   rejected: boolean;

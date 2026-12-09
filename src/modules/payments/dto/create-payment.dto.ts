@@ -8,10 +8,6 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsEnum(PaymentMethod)
   method?: PaymentMethod;
-
-  @IsOptional()
-  @IsString()
-  externalId?: string;
 }
 
 export class WebhookPaymentDto {

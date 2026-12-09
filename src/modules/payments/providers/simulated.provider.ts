@@ -75,6 +75,7 @@ export class SimulatedPaymentProvider implements PaymentProviderPort {
     return {
       externalId: body.externalId ?? '',
       externalReference,
+      amount: null,
       providerStatus: status,
       approved: status === 'APPROVED',
       rejected: status === 'REJECTED',
