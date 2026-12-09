@@ -41,15 +41,7 @@ export function ReviewDialog({
       aria-labelledby={titleId}
       onClose={finishClose}
       onClick={(event) => {
-        const dialog = dialogRef.current
-        if (!dialog) return
-        const rect = dialog.getBoundingClientRect()
-        const inside =
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom
-        if (!inside) finishClose()
+        if (event.target === event.currentTarget) finishClose()
       }}
     >
       <div className="cv-review-dialog-panel">
