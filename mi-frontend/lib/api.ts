@@ -2,7 +2,7 @@ import axios, { AxiosError } from 'axios'
 import Cookies from 'js-cookie'
 import type {
   ApiResponse, AuthResponse, User, Trip, Destination,
-  Booking, Payment, Review, ReviewSubmission, TripFilters,
+  Booking, Payment, Review, ReviewSubmission, ReviewSummary, TripFilters,
 } from '@/types'
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api'
@@ -173,6 +173,9 @@ export const usersApi = {
 export const reviewsApi = {
   publicList: () =>
     api.get<ApiResponse<Review[]>>('/reviews/public').then(r => r.data.data),
+
+  publicSummary: () =>
+    api.get<ApiResponse<ReviewSummary>>('/reviews/public/summary').then(r => r.data.data),
 
   byTrip: (tripId: string) =>
     api.get<ApiResponse<Review[]>>(`/reviews/trip/${tripId}`).then(r => r.data.data),

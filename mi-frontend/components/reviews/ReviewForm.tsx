@@ -16,6 +16,7 @@ export function ReviewForm({ onSubmitted }: { onSubmitted?: () => void }) {
   const photosRef = useRef<Array<{ file: File; url: string }>>([])
   const [company, setCompany] = useState('')
   const [sending, setSending] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
   const [thanks, setThanks] = useState('')
 
@@ -111,11 +112,11 @@ export function ReviewForm({ onSubmitted }: { onSubmitted?: () => void }) {
 
   if (thanks) {
     return (
-      <div className="cv-review-card">
+      <div className="cv-review-form">
         <p className="section-kicker" style={{ color: '#A8E063', fontSize: 11, fontWeight: 800, letterSpacing: '0.18em' }}>
           LISTO
         </p>
-        <h3 style={{ color: 'white', fontSize: 28, margin: '14px 0 10px' }}>Recibimos tu opinión</h3>
+        <h3 id="review-dialog-title" className="cv-d" style={{ color: 'white', fontSize: 40, lineHeight: 1, margin: '8px 0 10px', fontWeight: 700 }}>Recibimos tu opinión</h3>
         <p style={{ color: 'rgba(255,255,255,.72)', lineHeight: 1.7, marginBottom: 22 }}>{thanks}</p>
         <button type="button" className="btn-o" onClick={reset}>Escribir otra</button>
       </div>
@@ -123,15 +124,15 @@ export function ReviewForm({ onSubmitted }: { onSubmitted?: () => void }) {
   }
 
   return (
-    <form className="cv-review-card" onSubmit={onSubmit}>
-      <h3 style={{ color: 'white', fontSize: 26, margin: '0 0 6px' }}>Cuéntanos cómo te fue</h3>
+    <form className="cv-review-form" onSubmit={onSubmit}>
+      <h3 id="review-dialog-title" className="cv-d" style={{ color: 'white', fontSize: 40, lineHeight: 1, margin: '8px 36px 8px 0', fontWeight: 700 }}>Cuéntanos cómo te fue</h3>
       <p style={{ color: 'rgba(255,255,255,.5)', fontSize: 14, lineHeight: 1.6, marginTop: 0 }}>
         Tu nombre, una calificación y un comentario. Las fotos son opcionales.
       </p>
 
       <label style={labelStyle}>
         Calificación
-        <StarRating value={rating} onChange={setRating} />
+        <StarRating large value={rating} onChange={setRating} />
       </label>
 
       <label style={labelStyle}>
@@ -160,22 +161,43 @@ export function ReviewForm({ onSubmitted }: { onSubmitted?: () => void }) {
         />
       </label>
 
-      <label style={labelStyle}>
-        Fotos del viaje (opcional)
-        <input
-          className="cv-review-input"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          multiple
-          onChange={(event) => {
-            onFiles(event.target.files)
-            event.target.value = ''
+      <div style={labelStyle}>
+        <span>Fotos del viaje (opcional)</span>
+        <label
+          className={dragging ? 'cv-review-drop is-over' : 'cv-review-drop'}
+          onDragEnter={(event) => {
+            event.preventDefault()
+            setDragging(true)
           }}
-        />
-        <span style={{ fontSize: 12, color: 'rgba(255,255,255,.4)', fontWeight: 500 }}>
-          Hasta 4 imágenes, máximo 5 MB cada una.
-        </span>
-      </label>
+          onDragOver={(event) => {
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={(event) => {
+            event.preventDefault()
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+            setDragging(false)
+          }}
+          onDrop={(event) => {
+            event.preventDefault()
+            setDragging(false)
+            onFiles(event.dataTransfer.files)
+          }}
+        >
+          <input
+            className="cv-review-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            onChange={(event) => {
+              onFiles(event.target.files)
+              event.target.value = ''
+            }}
+          />
+          <strong>Arrastra tus fotos aquí</strong>
+          <span>o haz clic para elegirlas. Hasta 4 imágenes, máximo 5 MB cada una.</span>
+        </label>
+      </div>
 
       {photos.length > 0 && (
         <div className="cv-review-previews">

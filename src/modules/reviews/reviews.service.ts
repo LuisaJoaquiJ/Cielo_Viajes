@@ -81,6 +81,20 @@ export class ReviewsService {
     });
   }
 
+  async publicSummary() {
+    const where = { visibility: 'PUBLIC' as const, isPublished: true };
+    const [count, aggregate] = await Promise.all([
+      this.db.review.count({ where }),
+      this.db.review.aggregate({ where, _avg: { rating: true } }),
+    ]);
+    const average = aggregate._avg.rating;
+
+    return {
+      count,
+      average: average == null ? null : Number(average),
+    };
+  }
+
   listByTrip(tripId: string) {
     return this.db.review.findMany({
       where: { tripId, visibility: 'PUBLIC', isPublished: true },

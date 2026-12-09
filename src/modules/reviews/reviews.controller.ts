@@ -44,6 +44,12 @@ export class ReviewsController {
   ) {}
 
   @Public()
+  @Get('public/summary')
+  publicSummary() {
+    return this.reviewsService.publicSummary();
+  }
+
+  @Public()
   @Get('public')
   listPublic() {
     return this.reviewsService.listPublic();

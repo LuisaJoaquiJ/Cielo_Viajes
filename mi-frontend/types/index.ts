@@ -154,6 +154,11 @@ export interface ReviewSubmission {
   message: string
 }
 
+export interface ReviewSummary {
+  average: number | null
+  count: number
+}
+
 // ── API Response wrappers ──────────────────────────────────
 export interface ApiResponse<T> {
   success: boolean
