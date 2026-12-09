@@ -38,10 +38,9 @@ export function PublicReviewList({
       .then((items) => {
         if (!active) return
         const next = items ?? []
-        scrollTargetRef.current = null
         indexRef.current = 0
         const track = trackRef.current
-        if (track && track.scrollLeft > 2) track.scrollTo({ left: 0, behavior: 'auto' })
+        parkAtStart(track, scrollTargetRef)
         setReviews(next)
         setStatus('ready')
         setIndex(0)
@@ -84,8 +83,7 @@ export function PublicReviewList({
       setIndex(next)
       syncStops(next)
     }
-    scrollTargetRef.current = null
-    if (track.scrollLeft > 2) track.scrollTo({ left: 0, behavior: 'auto' })
+    parkAtStart(track, scrollTargetRef)
     const observer = new ResizeObserver(measure)
     observer.observe(track)
     track.addEventListener('scroll', onScroll, { passive: true })
@@ -304,6 +302,20 @@ function useDocumentHidden() {
     () => document.hidden,
     () => false,
   )
+}
+
+function parkAtStart(track: HTMLDivElement | null, scrollTargetRef: { current: number | null }) {
+  if (!track || track.scrollLeft <= 2) {
+    scrollTargetRef.current = null
+    return
+  }
+  scrollTargetRef.current = 0
+  const previous = track.style.scrollBehavior
+  track.style.scrollBehavior = 'auto'
+  track.scrollLeft = 0
+  if (previous) track.style.scrollBehavior = previous
+  else track.style.removeProperty('scroll-behavior')
+  if (track.scrollLeft <= 2) scrollTargetRef.current = null
 }
 
 function scrollLeftFor(track: HTMLDivElement, index: number) {
