@@ -14,6 +14,8 @@ import type { LucideIcon } from 'lucide-react'
 import { SidebarNav }    from '@/components/SidebarNav'
 import { WhatsAppButton } from '@/components/WhatsAppButton'
 import { ChatBot }        from '@/components/ChatBot'
+import { GlobeFlight }    from '@/components/globe/GlobeFlight'
+import { FLIGHT_HUBS, FLIGHT_ROUTES } from '@/components/globe/flightRoutes'
 import { formatCurrency } from '@/lib/utils'
 import type { Trip } from '@/types'
 import { useAuthStore } from '@/store/auth.store'
@@ -93,10 +95,6 @@ function geoToPoint(lon: number, lat: number, rotation: number, cx: number, cy: 
     y: cy - radius * Math.sin(latRad),
     z: Math.cos(latRad) * Math.cos(lonRad),
   }
-}
-
-function HeroEarthBackground() {
-  return <div className="hero-earth-bg" aria-hidden="true" />
 }
 
 // Conservado como fallback visual si se quiere volver al mapa SVG anterior.
@@ -844,10 +842,6 @@ const CSS = `
 .cv ::-webkit-scrollbar-track{background:#050711}
 .cv ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:3px}
 .hero-globe-bg{position:absolute;inset:0;overflow:hidden;background:#050711}
-.hero-earth-bg{position:absolute;inset:0;overflow:hidden;background:#050711}
-.hero-earth-bg canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
-.hero-earth-bg::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(5,7,17,.08) 0%,rgba(5,7,17,.34) 42%,rgba(5,7,17,.9) 100%),linear-gradient(to bottom,rgba(5,7,17,.05) 0%,rgba(5,7,17,.22) 56%,#050711 100%)}
-.hero-earth-bg--failed{background:radial-gradient(circle at 50% 42%,rgba(0,229,255,.16),rgba(5,7,17,.92) 68%)}
 .hero-globe-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero-network-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .geo-map-motion,.geo-map-loop{animation:geoWorldSlide 34s linear infinite}
@@ -1107,7 +1101,7 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
 
         {/* ── HERO ────────────────────────────────────────── */}
         <section style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '120px 48px 80px', overflow: 'hidden' }}>
-          <HeroEarthBackground />
+          <GlobeFlight hubs={FLIGHT_HUBS} routes={FLIGHT_ROUTES} />
           <div className="grid-bg" style={{ position: 'absolute', inset: 0 }} />
           <div style={{ position: 'absolute', width: 760, height: 760, borderRadius: '50%', background: 'radial-gradient(circle,rgba(0,229,255,0.09) 0%,transparent 66%)', top: -170, right: -170, animation: 'orb 8s ease infinite', pointerEvents: 'none' }} />
           <div style={{ position: 'absolute', width: 620, height: 620, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,122,92,0.065) 0%,transparent 66%)', bottom: 0, left: -120, animation: 'orb 10s ease infinite 3s', pointerEvents: 'none' }} />
