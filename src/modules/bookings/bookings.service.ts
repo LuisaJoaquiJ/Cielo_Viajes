@@ -170,7 +170,7 @@ export class BookingsService {
   private async persistBookingUpdate(id: string, dto: UpdateBookingDto) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM bookings WHERE id = CAST(${id} AS uuid) FOR UPDATE`,
+        Prisma.sql`SELECT id FROM bookings WHERE id = ${id} FOR UPDATE`,
       );
       const current = await tx.booking.findUnique({
         where: { id },
@@ -225,7 +225,7 @@ export class BookingsService {
 
   private async releaseSeats(tx: Prisma.TransactionClient, tripId: string, count: number) {
     await tx.$executeRaw(
-      Prisma.sql`UPDATE trips SET "bookedSeats" = GREATEST(0, "bookedSeats" - ${count}) WHERE id = CAST(${tripId} AS uuid)`,
+      Prisma.sql`UPDATE trips SET "bookedSeats" = GREATEST(0, "bookedSeats" - ${count}) WHERE id = ${tripId}`,
     );
   }
 }
