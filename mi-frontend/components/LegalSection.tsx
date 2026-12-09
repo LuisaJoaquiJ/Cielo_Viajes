@@ -39,7 +39,7 @@ const policies: Policy[] = [
     icon: <FileText size={22} />,
     title: 'Terminos y Condiciones',
     subtitle: 'Reglas claras para reservar, pagar y usar nuestros servicios.',
-    summaryTitle: 'Al contratar con Cielo Viajes',
+    summaryTitle: "Al contratar con Blue's Travels",
     summary:
       'Estos terminos explican como funcionan las reservas, pagos, responsabilidades del viajero y ajustes operativos de los planes turisticos.',
     accentA: '#38BDF8',
@@ -50,7 +50,7 @@ const policies: Policy[] = [
     items: [
       {
         title: 'Aceptacion del servicio',
-        body: 'Al solicitar, reservar o pagar un servicio con Cielo Viajes, aceptas las condiciones informadas para el plan elegido y las politicas de los proveedores involucrados.',
+        body: "Al solicitar, reservar o pagar un servicio con Blue's Travels, aceptas las condiciones informadas para el plan elegido y las politicas de los proveedores involucrados.",
       },
       {
         title: 'Reservas y pagos',
@@ -123,7 +123,7 @@ const policies: Policy[] = [
         body: 'Los cambios estan sujetos a disponibilidad y pueden generar diferencias tarifarias, penalidades o gastos administrativos informados antes de confirmar.',
       },
       {
-        title: 'Cancelacion por parte de Cielo Viajes',
+        title: "Cancelacion por parte de Blue's Travels",
         body: 'Si una salida no puede operar por razones atribuibles a la agencia, se ofrecera reprogramacion, credito de viaje o devolucion segun el caso.',
       },
       {
@@ -137,7 +137,7 @@ const policies: Policy[] = [
     eyebrow: 'Datos de empresa',
     icon: <Building2 size={22} />,
     title: 'Contacto y Empresa',
-    subtitle: 'Canales oficiales y datos principales de Cielo Viajes.',
+    subtitle: "Canales oficiales y datos principales de Blue's Travels.",
     summaryTitle: 'Atencion directa y verificable',
     summary:
       'Usa estos datos para comunicarte con nuestro equipo, solicitar soporte de reservas o validar informacion comercial de la agencia.',
@@ -149,7 +149,7 @@ const policies: Policy[] = [
     items: [
       {
         title: 'Razon comercial',
-        body: 'Cielo Viajes - Agencia de viajes colombiana especializada en paquetes turisticos, reservas, experiencias y acompanamiento al viajero.',
+        body: "Blue's Travels - Agencia de viajes colombiana especializada en paquetes turisticos, reservas, experiencias y acompanamiento al viajero.",
       },
       {
         title: 'WhatsApp directo',
@@ -417,7 +417,7 @@ export function LegalSection({ activeId = 'terminos' }: { activeId?: PolicyId })
 
         <div className="legal-footer">
           <span>Ultima actualizacion: Mayo 2025</span>
-          <span>Informacion oficial de Cielo Viajes.</span>
+          <span>Informacion oficial de Blue&apos;s Travels.</span>
         </div>
       </section>
     </>

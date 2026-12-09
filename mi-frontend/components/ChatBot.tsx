@@ -15,7 +15,7 @@ export function ChatBot() {
     {
       role: 'assistant',
       content:
-        '¡Hola! 👋 Soy el asistente de Cielo Viajes. ¿En qué puedo ayudarte hoy? ✈️',
+        "¡Hola! 👋 Soy el asistente de Blue's Travels. ¿En qué puedo ayudarte hoy? ✈️",
     },
   ])
 
@@ -95,7 +95,7 @@ export function ChatBot() {
 
               <div>
                 <p className="text-white font-bold text-sm">
-                  Asistente Cielo
+                  Asistente Blue&apos;s
                 </p>
 
                 <div className="flex items-center gap-1.5">

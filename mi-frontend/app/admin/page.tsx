@@ -46,7 +46,7 @@ export default function AdminDashboard() {
     <div>
       <div className="mb-8">
         <h1 className="font-display text-4xl font-bold text-slate-900">Dashboard</h1>
-        <p className="text-slate-500 font-body mt-1">Resumen general de Cielo</p>
+        <p className="text-slate-500 font-body mt-1">Resumen general de Blue&apos;s Travels</p>
       </div>
 
       {/* Stat cards — 5 cards: 2 cols mobile, 3 cols md, 5 cols xl */}

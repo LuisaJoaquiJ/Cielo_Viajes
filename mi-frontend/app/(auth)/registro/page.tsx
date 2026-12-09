@@ -8,6 +8,8 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 
 const schema = z.object({
   firstName: z.string().min(2, 'Mínimo 2 caracteres'),
@@ -30,7 +32,7 @@ export default function RegisterPage() {
   const onSubmit = async (data: FormData) => {
     try {
       await authRegister(data)
-      toast.success('¡Cuenta creada! Bienvenido a Cielo')
+      toast.success(`¡Cuenta creada! Bienvenido a ${BRAND_NAME}`)
       router.push('/')
     } catch (err: any) {
       toast.error(err.message)
@@ -41,11 +43,8 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-gradient-soft flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center shadow-glass">
-              <span className="text-white font-display text-xl font-bold">C</span>
-            </div>
-            <span className="font-display text-2xl font-bold text-slate-900">Cielo</span>
+          <Link href="/" aria-label={BRAND_NAME} className="inline-flex mb-6">
+            <BrandLogo priority className="h-12 w-auto" />
           </Link>
           <h1 className="font-display text-3xl font-bold text-slate-900 mb-2">Crea tu cuenta</h1>
           <p className="text-slate-500 font-body text-sm">¿Ya tienes cuenta? <Link href="/login" className="text-sky-600 font-semibold hover:underline">Inicia sesión</Link></p>

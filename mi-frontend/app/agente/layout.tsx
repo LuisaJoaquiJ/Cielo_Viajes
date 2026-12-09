@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, Plane, Calendar, LogOut } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
 
 const navItems = [
@@ -29,11 +31,8 @@ export default function AgenteLayout({ children }: { children: React.ReactNode }
       <aside className="w-60 bg-cielo-dark flex flex-col shrink-0">
         {/* Logo */}
         <div className="px-6 py-6 border-b border-white/10">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center">
-              <span className="text-white font-display font-bold">C</span>
-            </div>
-            <span className="font-display text-lg font-bold text-white">Cielo</span>
+          <Link href="/" aria-label={BRAND_NAME} className="inline-flex">
+            <BrandLogo className="h-10 w-auto max-w-full" />
           </Link>
           <p className="text-sky-400/60 text-xs font-body mt-1">Panel de agente</p>
         </div>

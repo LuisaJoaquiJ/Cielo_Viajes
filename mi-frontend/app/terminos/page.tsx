@@ -1,12 +1,12 @@
 import { LegalContentPage } from '@/components/LegalContentPage'
 
-export const metadata = { title: 'Terminos y condiciones - Cielo Viajes' }
+export const metadata = { title: "Terminos y condiciones - Blue's Travels" }
 
 export default function TerminosPage() {
   return (
     <LegalContentPage
       title="Terminos y condiciones"
-      subtitle="Estas condiciones explican como funcionan nuestras reservas, pagos, cambios y responsabilidades generales al contratar servicios con Cielo Viajes."
+      subtitle="Estas condiciones explican como funcionan nuestras reservas, pagos, cambios y responsabilidades generales al contratar servicios con Blue's Travels."
       sections={[
         {
           title: 'Reservas',

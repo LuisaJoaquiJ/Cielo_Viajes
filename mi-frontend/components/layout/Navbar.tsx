@@ -5,6 +5,8 @@ import { useState, useEffect } from 'react'
 import { Menu, X, User, LogOut, LayoutDashboard, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 
 const navLinks = [
   { href: '/viajes', label: 'Viajes' },
@@ -39,16 +41,8 @@ export default function Navbar() {
     >
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center shadow-glass">
-            <span className="text-white font-display text-lg font-bold leading-none">C</span>
-          </div>
-          <span className={cn(
-            'font-display text-xl font-bold transition-colors',
-            scrolled ? 'text-slate-900' : 'text-white drop-shadow'
-          )}>
-            Cielo
-          </span>
+        <Link href="/" aria-label={BRAND_NAME} className="flex items-center shrink-0">
+          <BrandLogo priority className="h-9 w-auto md:h-11" />
         </Link>
 
         {/* Desktop nav */}

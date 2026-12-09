@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { LegalSection, isPolicyId } from '@/components/LegalSection'
 
-export const metadata = { title: 'Legal - Cielo Viajes' }
+export const metadata = { title: "Legal - Blue's Travels" }
 
 type LegalPageProps = {
   searchParams?: Promise<{
@@ -85,7 +85,7 @@ export default async function LegalPage({ searchParams }: LegalPageProps) {
                 lineHeight: 1.9,
               }}
             >
-              Consulta terminos, privacidad, reembolsos y datos de contacto desde una vista ordenada con la misma identidad visual de Cielo Viajes.
+              Consulta terminos, privacidad, reembolsos y datos de contacto desde una vista ordenada con la misma identidad visual de Blue&apos;s Travels.
             </p>
           </div>
 

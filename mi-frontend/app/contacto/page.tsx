@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { ArrowLeft, Mail, MapPin, Phone } from 'lucide-react'
 import { ContactLeadForm } from '@/components/ContactLeadForm'
 
-export const metadata = { title: 'Contacto - Cielo Viajes' }
+export const metadata = { title: "Contacto - Blue's Travels" }
 
 export default function ContactoPage() {
   return (

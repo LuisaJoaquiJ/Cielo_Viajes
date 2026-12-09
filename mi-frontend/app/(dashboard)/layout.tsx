@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { User, Calendar, LogOut, LayoutDashboard, ChevronRight } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
 
 const navItems = [
@@ -27,11 +29,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Top bar */}
       <div className="bg-cielo-dark text-white px-4 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center">
-              <span className="text-white font-display font-bold">C</span>
-            </div>
-            <span className="font-display font-bold text-lg">Cielo</span>
+          <Link href="/" aria-label={BRAND_NAME} className="inline-flex">
+            <BrandLogo className="h-9 w-auto" />
           </Link>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-teal-500 flex items-center justify-center text-white text-sm font-bold">

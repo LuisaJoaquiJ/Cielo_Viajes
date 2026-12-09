@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cielo Viajes",
-  description: "Agencia de viajes: destinos, paquetes y reservas en línea.",
+  title: "Blue's Travels",
+  description: "Blue's Travels: destinos, paquetes y reservas en línea.",
 };
 
 export default function RootLayout({

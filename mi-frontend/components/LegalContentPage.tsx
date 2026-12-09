@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
+import { BRAND_NAME } from '@/lib/brand'
 
 type LegalContentPageProps = {
   title: string
@@ -23,7 +24,7 @@ export function LegalContentPage({ title, subtitle, sections }: LegalContentPage
         </Link>
 
         <p className="mb-4 text-xs font-black uppercase tracking-[0.32em] text-sky-300">
-          Cielo Viajes
+          {BRAND_NAME}
         </p>
         <h1 className="font-display text-4xl font-black leading-tight md:text-6xl">
           {title}

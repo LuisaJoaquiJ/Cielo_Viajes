@@ -16,6 +16,8 @@ import { WhatsAppButton } from '@/components/WhatsAppButton'
 import { ChatBot }        from '@/components/ChatBot'
 import { GlobeFlight }    from '@/components/globe/GlobeFlight'
 import { FLIGHT_HUBS, FLIGHT_ROUTES } from '@/components/globe/flightRoutes'
+import { BrandLogo }      from '@/components/brand/BrandLogo'
+import { BRAND_NAME }     from '@/lib/brand'
 import { formatCurrency } from '@/lib/utils'
 import type { Trip } from '@/types'
 import { useAuthStore } from '@/store/auth.store'
@@ -830,6 +832,8 @@ const CSS = `
 .motion-ready .reveal.in-view .section-kicker::after,.motion-ready .section-kicker.in-view::after{animation:lineSweep .7s cubic-bezier(.22,1,.36,1) both .18s}
 .tick{display:flex;width:max-content;animation:ticker 24s linear infinite}
 .grid-bg{background-image:radial-gradient(rgba(189,244,255,0.035) 1px,transparent 1px);background-size:44px 44px}
+.home-brand-logo{display:block;height:34px;width:auto}
+.home-footer-logo{display:block;height:42px;width:auto}
 .nav-a{font-size:14px;font-weight:600;color:rgba(255,255,255,0.55);cursor:pointer;transition:color .2s;text-decoration:none;padding:4px 0}
 .nav-a:hover{color:var(--cv-cyan)}
 .btn-p{background:linear-gradient(135deg,var(--cv-cyan) 0%,var(--cv-blue) 100%);border:none;border-radius:100px;padding:14px 36px;font-family:inherit;font-size:15px;font-weight:800;color:#03111A;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;box-shadow:0 0 34px rgba(0,229,255,.28);transition:transform .2s,box-shadow .2s,filter .2s}
@@ -868,6 +872,9 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
   .reveal,.reveal-pop,.cv>nav,.hero-stats-grid>div,.tick span,.cv footer{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
   .geo-map-motion,.geo-map-loop,.tick,.hero-continents-roll,.geo-routes path,.hero-random-route,.desktop-nav-actions .btn-p{animation:none!important}
+}
+@media (min-width:921px){
+  .home-brand-logo{height:48px}
 }
 @media (max-width:920px){
   .desktop-nav-links{display:none!important}
@@ -1015,10 +1022,8 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
           transition: 'background .4s, border .4s',
         }}>
           {/* Logo — offset para no chocar con el botón hamburguesa (zIndex 99999) */}
-          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', marginLeft: 48 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: 'linear-gradient(135deg,#00E5FF,#008CFF)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, boxShadow: '0 0 24px rgba(0,229,255,.24)' }}>✈️</div>
-            <span className="cv-d" style={{ fontWeight: 900, fontSize: 20, color: 'white' }}>Cielo</span>
-            <span style={{ fontWeight: 300, fontSize: 20, color: 'rgba(255,255,255,0.4)' }}>Viajes</span>
+          <Link href="/" aria-label={BRAND_NAME} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', marginLeft: 48 }}>
+            <BrandLogo priority className="home-brand-logo" />
           </Link>
 
           <div className="desktop-nav-links" style={{ display: 'flex', gap: 36 }}>
@@ -1175,12 +1180,12 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
         <section id="nosotros" style={{ padding: '88px 48px', background: 'linear-gradient(135deg,rgba(0,229,255,0.045),rgba(255,122,92,0.025) 48%,rgba(168,224,99,0.025))', borderTop: '1px solid rgba(189,244,255,0.08)', borderBottom: '1px solid rgba(189,244,255,0.08)' }}>
           <div className="about-grid" style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 80, alignItems: 'center' }}>
             <div className="reveal">
-              <p className="section-kicker" style={{ fontSize: 11, fontWeight: 800, color: '#FF7A5C', letterSpacing: '0.25em', marginBottom: 16 }}>SOBRE CIELO VIAJES</p>
+              <p className="section-kicker" style={{ fontSize: 11, fontWeight: 800, color: '#FF7A5C', letterSpacing: '0.25em', marginBottom: 16 }}>SOBRE {BRAND_NAME.toUpperCase()}</p>
               <h2 className="cv-d" style={{ fontSize: 'clamp(32px,4vw,52px)', fontWeight: 900, color: 'white', lineHeight: 1.1, marginBottom: 40 }}>
                 Una agencia creada<br />para viajar con confianza
               </h2>
               <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.48)', lineHeight: 1.85, marginTop: -24, marginBottom: 36, maxWidth: 560 }}>
-                En Cielo Viajes disenamos experiencias para personas que quieren viajar sin perder tiempo en dudas, letra pequena o procesos confusos. Organizamos cada detalle con atencion cercana, precios claros y acompanamiento real.
+                En {BRAND_NAME} disenamos experiencias para personas que quieren viajar sin perder tiempo en dudas, letra pequena o procesos confusos. Organizamos cada detalle con atencion cercana, precios claros y acompanamiento real.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
                 {COMPANY_INFO.map(s => (
@@ -1273,11 +1278,12 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
           <div className="site-footer-inner" style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: '1.25fr auto 1fr', justifyContent: 'space-between', alignItems: 'center', gap: 32 }}>
 
             {/* Logo */}
-            <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-              <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg,#00E5FF,#008CFF)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, boxShadow: '0 0 22px rgba(0,229,255,.22)' }}>✈️</div>
-              <span className="cv-d" style={{ fontWeight: 900, fontSize: 18, color: 'white' }}>Cielo Viajes</span>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)', marginLeft: 4 }}>· Agencia #1 en Colombia</span>
-            </Link>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Link href="/" aria-label={BRAND_NAME} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+                <BrandLogo className="home-footer-logo" />
+              </Link>
+              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>Agencia #1 en Colombia</span>
+            </div>
 
             {/* Links legales */}
             <nav style={{ display: 'flex', gap: 24, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -1292,7 +1298,7 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
             </nav>
 
             {/* Copyright */}
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.18)' }}>© 2025 Cielo Viajes ✦ Bogotá, Colombia</p>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.18)' }}>© 2025 {BRAND_NAME} ✦ Bogotá, Colombia</p>
           </div>
         </footer>
 
