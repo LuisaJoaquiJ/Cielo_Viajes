@@ -1,5 +1,10 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { BookingStatus, PaymentStatus, Role } from '@prisma/client';
+import {
+  BookingStatus,
+  PassengerType,
+  PaymentStatus,
+  Role,
+} from '@prisma/client';
 import { BookingsService } from './bookings.service';
 
 const booking = {
@@ -19,7 +24,8 @@ describe('BookingsService reglas de estado y cupos', () => {
     $executeRaw: jest.fn(),
   };
   const prisma = {
-    booking: { findUnique: jest.fn() },
+    booking: { findUnique: jest.fn(), create: jest.fn() },
+    trip: { findFirst: jest.fn() },
     $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
@@ -114,6 +120,81 @@ describe('BookingsService reglas de estado y cupos', () => {
 
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     expect(tx.trip.update).not.toHaveBeenCalled();
+  });
+
+  it('calcula el total en el servidor y guarda la reserva pendiente', async () => {
+    prisma.trip.findFirst.mockResolvedValue({
+      id: 't1',
+      status: 'PUBLISHED',
+      capacity: 10,
+      bookedSeats: 0,
+      price: 1000000,
+      priceChild: 600000,
+    });
+    prisma.booking.create.mockImplementation(
+      ({ data }: { data: object }) => data,
+    );
+
+    await service.create('client-1', Role.CLIENT, {
+      tripId: 't1',
+      totalAmount: 1,
+      passengers: [
+        {
+          firstName: 'Ana',
+          lastName: 'Perez',
+          documentType: 'CC',
+          documentNumber: '123456789',
+          birthDate: '1992-04-01',
+          type: PassengerType.ADULT,
+          email: 'ana@example.com',
+          phone: '3001234567',
+        },
+        {
+          firstName: 'Lia',
+          lastName: 'Perez',
+          documentType: 'TI',
+          documentNumber: '1099887766',
+          birthDate: '2016-03-03',
+          type: PassengerType.CHILD,
+        },
+      ],
+    } as never);
+
+    const created = prisma.booking.create.mock.calls[0] as
+      | [{ data: { totalAmount: number; status: BookingStatus } }]
+      | undefined;
+    expect(created?.[0].data.totalAmount).toBe(1600000);
+    expect(created?.[0].data.status).toBe(BookingStatus.PENDING);
+  });
+
+  it('rechaza un documento provisional', async () => {
+    prisma.trip.findFirst.mockResolvedValue({
+      id: 't1',
+      status: 'PUBLISHED',
+      capacity: 10,
+      bookedSeats: 0,
+      price: 1000000,
+      priceChild: 600000,
+    });
+
+    await expect(
+      service.create('client-1', Role.CLIENT, {
+        tripId: 't1',
+        passengers: [
+          {
+            firstName: 'Ana',
+            lastName: 'Perez',
+            documentType: 'CC',
+            documentNumber: 'PENDIENTE-1',
+            birthDate: '1992-04-01',
+            type: PassengerType.ADULT,
+            email: 'ana@example.com',
+            phone: '3001234567',
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.booking.create).not.toHaveBeenCalled();
   });
 
   it('un cliente no puede leer la reserva de otra persona', async () => {

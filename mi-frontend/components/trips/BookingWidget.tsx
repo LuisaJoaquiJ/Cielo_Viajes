@@ -4,63 +4,31 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Minus, Users, Calendar, ArrowRight, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { bookingsApi } from '@/lib/api'
 import { formatCurrency, formatShortDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import type { Trip } from '@/types'
 
 export default function BookingWidget({ trip }: { trip: Trip }) {
   const router = useRouter()
-  const { isAuthenticated, user } = useAuthStore()
+  const { isAuthenticated } = useAuthStore()
   const [adults, setAdults] = useState(1)
   const [children, setChildren] = useState(0)
-  const [loading, setLoading] = useState(false)
 
   const total = adults * Number(trip.price) + children * Number(trip.priceChild ?? trip.price)
   const totalPassengers = adults + children
 
-  const handleBook = async () => {
-    if (!isAuthenticated) {
-      router.push('/login?redirect=/viajes/' + trip.slug)
-      return
-    }
-
+  const handleBook = () => {
     if (totalPassengers > trip.availableSeats) {
       toast.error(`Solo quedan ${trip.availableSeats} cupos`)
       return
     }
 
-    setLoading(true)
-
-    try {
-      const timestamp = Date.now()
-      const passengers = [
-        ...Array.from({ length: adults }, (_, index) => ({
-          firstName: index === 0 ? user?.firstName ?? 'Pasajero' : `Adulto ${index + 1}`,
-          lastName: index === 0 ? user?.lastName ?? 'Principal' : 'Acompanante',
-          documentType: 'CC',
-          documentNumber: `PENDIENTE-${timestamp}-A${index + 1}`,
-          birthDate: '1990-01-01',
-          type: 'ADULT' as const,
-          phone: index === 0 ? user?.phone : undefined,
-          email: index === 0 ? user?.email : undefined,
-        })),
-        ...Array.from({ length: children }, (_, index) => ({
-          firstName: `Nino ${index + 1}`,
-          lastName: 'Acompanante',
-          documentType: 'CC',
-          documentNumber: `PENDIENTE-${timestamp}-N${index + 1}`,
-          birthDate: '2015-01-01',
-          type: 'CHILD' as const,
-        })),
-      ]
-      const booking = await bookingsApi.create({ tripId: trip.id, passengers })
-      router.push(`/checkout/${booking.id}`)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'No pudimos crear la reserva')
-    } finally {
-      setLoading(false)
+    const next = `/viajes/${trip.slug}/reservar?adultos=${adults}&ninos=${children}`
+    if (!isAuthenticated) {
+      router.push(`/login?redirect=${encodeURIComponent(next)}`)
+      return
     }
+    router.push(next)
   }
 
   return (
@@ -109,12 +77,12 @@ export default function BookingWidget({ trip }: { trip: Trip }) {
 
       <button
         onClick={handleBook}
-        disabled={loading || trip.availableSeats === 0}
+        disabled={trip.availableSeats === 0}
         className="public-primary-button flex w-full items-center justify-center gap-2 rounded-2xl py-4 font-body text-base font-bold disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {loading ? 'Procesando...' : trip.availableSeats === 0 ? 'Sin cupos disponibles' : (
+        {trip.availableSeats === 0 ? 'Sin cupos disponibles' : (
           <>
-            <ArrowRight size={18} /> {isAuthenticated ? 'Reservar ahora' : 'Iniciar sesión para reservar'}
+            <ArrowRight size={18} /> {isAuthenticated ? 'Continuar con mis datos' : 'Iniciar sesión para reservar'}
           </>
         )}
       </button>

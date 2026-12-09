@@ -24,15 +24,28 @@ api.interceptors.request.use((config) => {
 // Global error handling
 api.interceptors.response.use(
   (res) => res,
-  (error: AxiosError<{ message: string }>) => {
-    const msg = error.response?.data?.message ?? error.message
+  async (error: AxiosError<unknown>) => {
+    let msg = error.message
+    const data = error.response?.data
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+      try {
+        const parsed = JSON.parse(await data.text()) as { message?: string | string[] }
+        if (Array.isArray(parsed.message)) msg = parsed.message[0] ?? msg
+        else if (parsed.message) msg = parsed.message
+      } catch {
+        msg = error.message
+      }
+    } else if (data && typeof data === 'object' && 'message' in data) {
+      const message = (data as { message: string | string[] }).message
+      msg = Array.isArray(message) ? message[0] : message
+    }
 
     if (error.response?.status === 401 && typeof window !== 'undefined') {
       Cookies.remove('access_token')
       window.location.href = '/login'
     }
 
-    return Promise.reject(new Error(Array.isArray(msg) ? msg[0] : msg))
+    return Promise.reject(new Error(msg))
   },
 )
 
@@ -130,6 +143,24 @@ export const bookingsApi = {
 
   update: (id: string, body: { status?: string; notes?: string }) =>
     unwrap<Booking>(api.patch(`/bookings/${id}`, body)),
+
+  downloadDocument: async (id: string, kind: 'itinerary' | 'contract') => {
+    const response = await api.get<Blob>(`/bookings/${id}/documents/${kind}`, {
+      responseType: 'blob',
+    })
+    const blob = new Blob([response.data], { type: 'application/pdf' })
+    const disposition = String(response.headers['content-disposition'] ?? '')
+    const match = disposition.match(/filename="([^"]+)"/)
+    const filename = match?.[1] ?? `${kind}.pdf`
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  },
 }
 
 // ── Payments ──────────────────────────────────────────────────
@@ -138,7 +169,21 @@ export const paymentsApi = {
     api.get<ApiResponse<Payment[]>>('/payments/my').then(r => r.data.data),
 
   initiate: (bookingId: string, method: string) =>
-    unwrap<any>(api.post('/payments/initiate', { bookingId, method })),
+    unwrap<{
+      payment: Payment
+      redirectUrl: string | null
+      provider: string
+      simulationAvailable: boolean
+      message: string
+    }>(api.post('/payments/initiate', { bookingId, method })),
+
+  config: () =>
+    unwrap<{ provider: string; simulationEnabled: boolean }>(api.get('/payments/config')),
+
+  simulate: (bookingId: string) =>
+    unwrap<{ payment: Payment; simulation: boolean; message: string }>(
+      api.post('/payments/simulate', { bookingId }),
+    ),
 
   adminList: (params?: { page?: number; limit?: number }) =>
     api.get<ApiResponse<{ payments: Payment[]; meta: any }>>('/payments', { params })

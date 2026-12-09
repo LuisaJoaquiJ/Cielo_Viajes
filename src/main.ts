@@ -6,7 +6,7 @@ import { AppModule } from './app.module';
 import { PrismaService } from './prisma/prisma.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const configService = app.get(ConfigService);
 
   const prismaService = app.get(PrismaService);
@@ -15,6 +15,7 @@ async function bootstrap() {
   app.enableCors({
     origin: configService.get<string>('cors.origin', 'http://localhost:3000'),
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
   app.setGlobalPrefix(configService.get<string>('app.prefix', 'api'), {

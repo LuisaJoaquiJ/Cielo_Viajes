@@ -24,8 +24,10 @@ export function formatShortDate(date: string) {
 }
 
 export const BOOKING_STATUS_LABELS: Record<string, string> = {
-  PENDING:   'Pendiente',
-  CONFIRMED: 'Confirmada',
+  // PENDING se muestra PENDIENTE. CONFIRMED es la reserva ya pagada (PAGADA):
+  // el cupo se descuenta solo cuando el pago queda APPROVED.
+  PENDING:   'PENDIENTE',
+  CONFIRMED: 'PAGADA',
   CANCELLED: 'Cancelada',
   COMPLETED: 'Completada',
   REFUNDED:  'Reembolsada',
@@ -37,6 +39,14 @@ export const BOOKING_STATUS_COLORS: Record<string, string> = {
   CANCELLED: 'bg-red-50 text-red-700 border border-red-200',
   COMPLETED: 'bg-sky-50 text-sky-700 border border-sky-200',
   REFUNDED:  'bg-slate-50 text-slate-600 border border-slate-200',
+}
+
+export function bookingDocumentsReady(booking: {
+  status: string
+  payment?: { status?: string } | null
+}) {
+  const traveledOrPaid = booking.status === 'CONFIRMED' || booking.status === 'COMPLETED'
+  return traveledOrPaid && booking.payment?.status === 'APPROVED'
 }
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {

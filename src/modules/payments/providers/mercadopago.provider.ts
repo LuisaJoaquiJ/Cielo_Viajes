@@ -1,0 +1,111 @@
+import { createHmac } from 'crypto';
+import { ConfigService } from '@nestjs/config';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  CreateCheckoutInput,
+  CreateCheckoutResult,
+  NormalizedPaymentEvent,
+  PaymentProviderPort,
+  WebhookRequest,
+  headerValue,
+  timingSafeEqualHex,
+} from './payment-provider.interface';
+
+/**
+ * ÚNICO archivo que hay que completar para cobrar con Mercado Pago.
+ *
+ * 1. PAYMENTS_PROVIDER=mercadopago y PAYMENTS_SIMULATION_ENABLED=false.
+ * 2. MERCADOPAGO_ACCESS_TOKEN y MERCADOPAGO_WEBHOOK_SECRET.
+ * 3. En Mercado Pago, notificación Webhooks a:
+ *    https://<tu-api>/api/payments/webhooks/mercadopago
+ * 4. createCheckout debe hacer POST https://api.mercadopago.com/checkout/preferences
+ *    con Authorization: Bearer MERCADOPAGO_ACCESS_TOKEN y el cuerpo de buildPreferenceBody.
+ *    Devuelve init_point (redirectUrl) y el id de la preferencia (externalId).
+ *    external_reference tiene que ser CIELO-<bookingCode>, que es lo que ya guardamos.
+ * 5. verifyWebhook solo comprueba x-signature. Esa firma cubre data.id, x-request-id
+ *    y ts. El estado y external_reference del JSON no están firmados: no los uses.
+ *    Con el data.id firmado, consulta GET https://api.mercadopago.com/v1/payments/{id}
+ *    con el access token y arma el NormalizedPaymentEvent con la respuesta de la API.
+ */
+export class MercadoPagoPaymentProvider implements PaymentProviderPort {
+  readonly name = 'mercadopago' as const;
+
+  constructor(private readonly config: ConfigService) {}
+
+  createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult> {
+    const body = this.buildPreferenceBody(input);
+    void body;
+    throw new BadRequestException(
+      'Mercado Pago aún no crea la preferencia. Completa createCheckout en src/modules/payments/providers/mercadopago.provider.ts.',
+    );
+  }
+
+  verifyWebhook(request: WebhookRequest): NormalizedPaymentEvent {
+    const secret =
+      this.config.get<string>('payments.mercadoPago.webhookSecret') ?? '';
+    if (!secret) {
+      throw new ForbiddenException('Falta MERCADOPAGO_WEBHOOK_SECRET.');
+    }
+
+    const dataId = readDataId(request);
+    const requestId = headerValue(request.headers, 'x-request-id');
+    const signature = headerValue(request.headers, 'x-signature');
+    const parts = Object.fromEntries(
+      signature.split(',').map((piece) => {
+        const [key, value] = piece.split('=');
+        return [key?.trim(), value?.trim() ?? ''];
+      }),
+    );
+    const ts = parts.ts ?? '';
+    const v1 = parts.v1 ?? '';
+    if (!dataId || !ts || !v1) {
+      throw new ForbiddenException('Firma de Mercado Pago incompleta.');
+    }
+
+    const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+    const expected = createHmac('sha256', secret)
+      .update(manifest)
+      .digest('hex');
+    if (!timingSafeEqualHex(v1, expected)) {
+      throw new ForbiddenException('Firma de Mercado Pago inválida.');
+    }
+
+    // data.id ya quedó autenticado. El estado y external_reference del cuerpo no
+    // entran en la firma: aceptarlos aquí confirmaría una reserva sin cobro.
+    throw new ForbiddenException(
+      'La firma es válida, pero el estado del pago no viene firmado. Consulta GET /v1/payments/{id} con el access token y no uses el JSON del webhook para aprobar.',
+    );
+  }
+
+  buildPreferenceBody(input: CreateCheckoutInput) {
+    if (!this.config.get<string>('payments.mercadoPago.accessToken')) {
+      throw new BadRequestException('Falta MERCADOPAGO_ACCESS_TOKEN.');
+    }
+    return {
+      items: [
+        {
+          title: input.description,
+          quantity: 1,
+          currency_id: input.currency || 'COP',
+          unit_price: input.amount,
+        },
+      ],
+      external_reference: `CIELO-${input.bookingCode}`,
+      payer: { email: input.customerEmail },
+      back_urls: {
+        success: input.returnUrl,
+        pending: input.returnUrl,
+        failure: input.returnUrl,
+      },
+      auto_return: 'approved',
+      notification_url: '',
+    };
+  }
+}
+
+function readDataId(request: WebhookRequest): string {
+  const query = headerValue(request.headers, 'x-data-id');
+  if (query) return query;
+  const body = request.payload as { data?: { id?: string | number } } | null;
+  return body?.data?.id == null ? '' : String(body.data.id);
+}

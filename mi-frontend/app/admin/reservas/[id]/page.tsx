@@ -8,7 +8,8 @@ import {
 import toast from 'react-hot-toast'
 import Image from 'next/image'
 import { bookingsApi, paymentsApi } from '@/lib/api'
-import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS } from '@/lib/utils'
+import BookingDocuments from '@/components/bookings/BookingDocuments'
+import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS, bookingDocumentsReady } from '@/lib/utils'
 import type { Booking, BookingStatus, Payment } from '@/types'
 
 const PASSENGER_TYPE_LABELS: Record<string, string> = {
@@ -156,6 +157,10 @@ export default function AdminReservaDetailPage() {
       toast.success('Pago registrado')
       setShowPayForm(false)
       setPayMethod('EFECTIVO')
+      const updated = await bookingsApi.byId(booking.id)
+      setBooking(updated)
+      setNotes(updated.notes ?? '')
+      setNewStatus(updated.status)
       fetchPayments()
     } catch (err: any) { toast.error(err.message) }
     finally { setRegistering(false) }
@@ -266,6 +271,11 @@ export default function AdminReservaDetailPage() {
           </div>
         </div>
       </div>
+
+      <BookingDocuments
+        bookingId={booking.id}
+        paid={bookingDocumentsReady(booking)}
+      />
 
       {/* ── Viaje ─────────────────────────────────────────── */}
       {trip && (
