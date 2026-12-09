@@ -21,6 +21,8 @@ import {
   LayoutDashboard,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api'
 
@@ -243,7 +245,7 @@ export function SidebarNav() {
 
       <aside className={`cielo-sidebar ${open ? 'is-open' : ''}`}>
         <div className="cielo-side-head">
-          <div className="cielo-brand-title">Cielo Viajes</div>
+          <BrandLogo className="relative h-8 w-auto" />
           <div className="cielo-brand-sub">Planes claros, soporte real y destinos memorables.</div>
         </div>
 
@@ -404,7 +406,7 @@ export function SidebarNav() {
           </section>
         </div>
 
-        <div className="cielo-side-foot">© 2026 Cielo Viajes</div>
+        <div className="cielo-side-foot">© 2026 {BRAND_NAME}</div>
       </aside>
     </>
   )

@@ -1,6 +1,6 @@
 import { LegalContentPage } from '@/components/LegalContentPage'
 
-export const metadata = { title: 'Reembolsos - Cielo Viajes' }
+export const metadata = { title: "Reembolsos - Blue's Travels" }
 
 export default function ReembolsosPage() {
   return (

@@ -1,5 +1,5 @@
 const WA_NUMBER = '573001234567'
-const WA_MESSAGE = '¡Hola! Quiero información sobre los viajes de Cielo ✈️'
+const WA_MESSAGE = "¡Hola! Quiero información sobre los viajes de Blue's Travels ✈️"
 
 export function WhatsAppButton() {
   const url = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_MESSAGE)}`

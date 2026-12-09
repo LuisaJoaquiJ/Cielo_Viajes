@@ -1,12 +1,12 @@
 import { LegalContentPage } from '@/components/LegalContentPage'
 
-export const metadata = { title: 'Privacidad - Cielo Viajes' }
+export const metadata = { title: "Privacidad - Blue's Travels" }
 
 export default function PrivacidadPage() {
   return (
     <LegalContentPage
       title="Politica de privacidad"
-      subtitle="En Cielo Viajes cuidamos la informacion que nos compartes para cotizar, reservar y acompanarte durante tu experiencia."
+      subtitle="En Blue's Travels cuidamos la informacion que nos compartes para cotizar, reservar y acompanarte durante tu experiencia."
       sections={[
         {
           title: 'Datos que recopilamos',

@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: `
-Eres un asistente virtual de Cielo Viajes, una agencia de viajes colombiana.
+Eres un asistente virtual de Blue's Travels, una agencia de viajes colombiana.
 Responde siempre en español, de forma amable y profesional.
 
 ${prompt}

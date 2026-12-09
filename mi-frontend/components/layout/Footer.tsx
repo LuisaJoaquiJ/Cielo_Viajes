@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { Mail, Phone, MapPin } from 'lucide-react'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 
 export default function Footer() {
   return (
@@ -12,12 +14,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
           {/* Brand */}
           <div className="col-span-1 md:col-span-2">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center">
-                <span className="text-white font-display text-xl font-bold">C</span>
-              </div>
-              <span className="font-display text-2xl font-bold">Cielo</span>
-            </div>
+            <Link href="/" aria-label={BRAND_NAME} className="inline-flex mb-4">
+              <BrandLogo className="h-12 w-auto" />
+            </Link>
             <p className="text-slate-400 font-body text-sm leading-relaxed max-w-xs">
               Hacemos realidad tus sueños de viaje. Experiencias únicas, destinos increíbles y recuerdos que duran para siempre.
             </p>
@@ -66,7 +65,7 @@ export default function Footer() {
 
         <hr className="border-cyan-200/10 mt-12 mb-6" />
         <div className="flex flex-col md:flex-row justify-between items-center gap-2 text-xs text-slate-500 font-body">
-          <p>© {new Date().getFullYear()} Cielo. Todos los derechos reservados.</p>
+          <p>© {new Date().getFullYear()} {BRAND_NAME}. Todos los derechos reservados.</p>
           <p>Hecho con ♥ en Colombia</p>
         </div>
       </div>

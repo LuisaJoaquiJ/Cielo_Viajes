@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Shield, Headphones, Award, Star } from 'lucide-react'
 
-const tabs = ['¿Por qué Cielo?', 'Testimonios']
+const tabs = ["¿Por qué Blue's?", 'Testimonios']
 
 const reasons = [
   {
@@ -31,7 +31,7 @@ const reasons = [
 const testimonials = [
   { name: 'Laura M.', city: 'Bogotá', text: '¡El mejor viaje de mi vida! Cartagena fue increíble y todo estuvo perfectamente organizado.', rating: 5, initials: 'LM', trip: 'Cartagena · 7 días' },
   { name: 'Carlos R.', city: 'Medellín', text: 'San Andrés superó todas mis expectativas. El hotel, las excursiones, el servicio — todo impecable.', rating: 5, initials: 'CR', trip: 'San Andrés · 5 días' },
-  { name: 'Ana P.', city: 'Cali', text: 'Reservé para toda la familia y fue una experiencia maravillosa. Definitivamente volvería con Cielo.', rating: 5, initials: 'AP', trip: 'Santa Marta · 6 días' },
+  { name: 'Ana P.', city: 'Cali', text: "Reservé para toda la familia y fue una experiencia maravillosa. Definitivamente volvería con Blue's Travels.", rating: 5, initials: 'AP', trip: 'Santa Marta · 6 días' },
 ]
 
 export function TrustTabs() {
@@ -72,7 +72,7 @@ export function TrustTabs() {
           </div>
         </div>
 
-        {/* ── ¿Por qué Cielo? ── */}
+        {/* ── ¿Por qué Blue's? ── */}
         {active === 0 && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 animate-fade-up">
             {reasons.map(({ icon: Icon, title, desc, stat, statLabel }) => (

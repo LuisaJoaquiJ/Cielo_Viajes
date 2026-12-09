@@ -7,6 +7,8 @@ import toast from 'react-hot-toast'
 import { CreditCard, Banknote, Building2, Smartphone, ArrowRight, Lock, CheckCircle2, Users, Calendar, MapPin } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { bookingsApi, paymentsApi } from '@/lib/api'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Booking, PaymentMethod } from '@/types'
 
@@ -85,11 +87,8 @@ export default function CheckoutPage() {
       {/* Header */}
       <div className="bg-cielo-dark py-5 px-4">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center">
-              <span className="text-white font-display font-bold">C</span>
-            </div>
-            <span className="font-display text-xl font-bold text-white">Cielo</span>
+          <Link href="/" aria-label={BRAND_NAME} className="inline-flex">
+            <BrandLogo className="h-10 w-auto" />
           </Link>
           <div className="flex items-center gap-2 text-sky-300 text-sm font-body">
             <Lock size={13} /> Pago seguro

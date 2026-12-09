@@ -6,8 +6,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Eye, EyeOff, ArrowRight, Plane } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { BRAND_NAME } from '@/lib/brand'
 
 const schema = z.object({
   email:    z.string().email('Email inválido'),
@@ -47,10 +49,8 @@ function LoginContent() {
         <div className="blob w-80 h-80 bg-sky-500 -top-20 -right-20 opacity-20" />
         <div className="blob w-64 h-64 bg-teal-400 bottom-10 left-10 opacity-15" />
         <div className="relative z-10 text-center px-12">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center mx-auto mb-6 shadow-glow">
-            <Plane size={30} className="text-white" />
-          </div>
-          <h2 className="font-display text-5xl font-bold text-white mb-4">Bienvenido<br />a Cielo</h2>
+          <BrandLogo className="mx-auto mb-6 h-16 w-auto" />
+          <h2 className="font-display text-4xl font-bold text-white mb-4">Bienvenido a<br />{BRAND_NAME}</h2>
           <p className="text-sky-200/70 font-body leading-relaxed">
             Inicia sesión para acceder a tus reservas, historial de viajes y ofertas exclusivas.
           </p>
@@ -60,11 +60,8 @@ function LoginContent() {
       {/* Form */}
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
-          <Link href="/" className="flex items-center gap-2 mb-10">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center">
-              <span className="text-white font-display text-lg font-bold">C</span>
-            </div>
-            <span className="font-display text-xl font-bold text-slate-900">Cielo</span>
+          <Link href="/" aria-label={BRAND_NAME} className="inline-flex mb-10">
+            <BrandLogo priority className="h-10 w-auto" />
           </Link>
 
           <h1 className="font-display text-3xl font-bold text-slate-900 mb-2">Iniciar sesión</h1>
