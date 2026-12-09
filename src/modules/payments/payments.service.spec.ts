@@ -288,6 +288,37 @@ describe('Pagos', () => {
     expect(tx.payment.update).not.toHaveBeenCalled();
   });
 
+  it('acepta el id de la transacción aunque el checkout haya guardado el del link', async () => {
+    flags.provider = 'simulated';
+    flags.simulationEnabled = true;
+    prisma.payment.findFirst.mockResolvedValue({
+      id: 'pay-1',
+      status: PaymentStatus.PENDING,
+      externalReference: 'CIELO-abc',
+      externalId: 'link-1',
+      amount: 1000,
+    });
+    const payload = {
+      id: 'evt-ok',
+      externalReference: 'CIELO-abc',
+      externalId: 'tx-9',
+      status: 'APPROVED',
+    };
+    const raw = Buffer.from(JSON.stringify(payload));
+    const signature = createHmac('sha256', 'hook-secret')
+      .update(raw)
+      .digest('hex');
+
+    await expect(
+      service.handleProviderWebhook(
+        'simulated',
+        payload,
+        { 'x-payment-signature': signature },
+        raw,
+      ),
+    ).resolves.toMatchObject({ approved: true });
+  });
+
   it('un pago pendiente de wompi vuelve a abrir el checkout', async () => {
     flags.provider = 'wompi';
     prisma.booking.findUnique.mockResolvedValue({

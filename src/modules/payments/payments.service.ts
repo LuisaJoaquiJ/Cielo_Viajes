@@ -511,15 +511,8 @@ export class PaymentsService {
       if (!payment) {
         throw new NotFoundException('Pago no encontrado para ese aviso');
       }
-      if (
-        event.externalId &&
-        payment.externalId &&
-        payment.externalId !== event.externalId
-      ) {
-        throw new ForbiddenException(
-          'El id del proveedor no coincide con esta reserva.',
-        );
-      }
+      // externalId del checkout es el link o la preferencia. El del webhook es
+      // la transacción. No tienen que ser iguales; la referencia CIELO- ya eligió la reserva.
       return payment;
     }
 
