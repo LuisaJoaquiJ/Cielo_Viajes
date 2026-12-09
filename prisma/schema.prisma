@@ -155,22 +155,40 @@ model Payment {
 }
 
 model Review {
-  id            String       @id @default(uuid())
+  id            String           @id @default(uuid())
   rating        Int
   title         String?
   comment       String
-  isPublished   Boolean      @default(false)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  userId        String
+  customerName  String
+  isPublished   Boolean          @default(false)
+  visibility    ReviewVisibility @default(INTERNAL)
+  followedUp    Boolean          @default(false)
+  internalNote  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  userId        String?
   tripId        String?
   destinationId String?
-  destination   Destination? @relation(fields: [destinationId], references: [id])
-  trip          Trip?        @relation(fields: [tripId], references: [id])
-  user          User         @relation(fields: [userId], references: [id])
+  destination   Destination?     @relation(fields: [destinationId], references: [id])
+  photos        ReviewPhoto[]
+  trip          Trip?            @relation(fields: [tripId], references: [id])
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  @@unique([userId, tripId])
+  @@index([visibility, createdAt])
   @@map("reviews")
+}
+
+model ReviewPhoto {
+  id         String   @id @default(uuid())
+  url        String
+  storageKey String
+  mimeType   String
+  createdAt  DateTime @default(now())
+  reviewId   String
+  review     Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@map("review_photos")
 }
 
 model Lead {
@@ -299,4 +317,9 @@ enum RefundFileType {
   COMPROBANTE
   CORREO
   OTRO
+}
+
+enum ReviewVisibility {
+  PUBLIC
+  INTERNAL
 }

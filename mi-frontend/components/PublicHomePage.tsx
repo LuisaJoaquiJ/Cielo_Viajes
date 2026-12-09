@@ -892,7 +892,13 @@ const CSS = `
 `
 
 /* ─── PAGE ───────────────────────────────────────────────────────────── */
-export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip[] }) {
+export default function CieloViajesHome({
+  featuredTrips,
+  reviewsSlot = null,
+}: {
+  featuredTrips: Trip[]
+  reviewsSlot?: React.ReactNode
+}) {
   const [statsOn,  setStatsOn]  = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [dropOpen, setDropOpen] = useState(false)
@@ -1272,6 +1278,8 @@ export default function CieloViajesHome({ featuredTrips }: { featuredTrips: Trip
             </div>
           </div>
         </section>
+
+        {reviewsSlot}
 
         {/* ── FOOTER ──────────────────────────────────────── */}
         <footer className="site-footer" style={{ borderTop: '1px solid rgba(189,244,255,0.08)', background: 'linear-gradient(180deg,#050711 0%,#03050C 100%)', padding: '40px 48px' }}>

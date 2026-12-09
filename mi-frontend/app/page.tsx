@@ -1,4 +1,5 @@
 import PublicHomePage from '@/components/PublicHomePage'
+import { HomeReviewsSection } from '@/components/reviews/HomeReviewsSection'
 import { tripsApi } from '@/lib/api'
 
 async function getHomeData() {
@@ -15,7 +16,7 @@ export default async function HomePage() {
 
   return (
     <main>
-      <PublicHomePage featuredTrips={featured} />
+      <PublicHomePage featuredTrips={featured} reviewsSlot={<HomeReviewsSection />} />
     </main>
   )
 }

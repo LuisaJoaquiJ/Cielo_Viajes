@@ -13,6 +13,7 @@ import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { RefundsModule } from './modules/refunds/refunds.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -29,6 +30,7 @@ import { RefundsModule } from './modules/refunds/refunds.module';
     TripsModule,
     LeadsModule,
     RefundsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
