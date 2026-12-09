@@ -129,6 +129,17 @@ describe('Descarga de PDF de la reserva', () => {
     expect(contract.filename).toBe('contrato-clk-reserva.pdf');
   });
 
+  it('el titular descarga aunque el viaje ya figure completado', async () => {
+    prisma.booking.findUnique.mockResolvedValue({
+      ...paidBooking,
+      status: BookingStatus.COMPLETED,
+    });
+
+    await expect(
+      service.generate('b1', owner, 'contract'),
+    ).resolves.toMatchObject({ filename: 'contrato-clk-reserva.pdf' });
+  });
+
   it('un agente y un admin descargan la reserva pagada', async () => {
     prisma.booking.findUnique.mockResolvedValue(paidBooking);
 

@@ -123,6 +123,8 @@ export class PaymentsService {
       throw new BadRequestException('No se puede pagar una reserva cancelada');
     }
 
+    const providerName = this.providerName();
+
     if (booking.payment) {
       if (isAdmin && booking.payment.status === PaymentStatus.PENDING) {
         const approved = await this.markPaymentApproved({
@@ -139,6 +141,25 @@ export class PaymentsService {
         );
       }
 
+      if (
+        booking.payment.status === PaymentStatus.PENDING &&
+        this.isRedirectProvider(providerName)
+      ) {
+        const redirectUrl = await this.openProviderCheckout(
+          booking,
+          booking.payment.id,
+          providerName,
+        );
+        return this.checkoutResponse(
+          booking.payment,
+          booking.userId,
+          userId,
+          role,
+          redirectUrl,
+          'Te estamos llevando al proveedor de pago. La reserva sigue PENDIENTE hasta la confirmación.',
+        );
+      }
+
       return this.checkoutResponse(
         booking.payment,
         booking.userId,
@@ -150,7 +171,6 @@ export class PaymentsService {
     }
 
     const payerUserId = isAdmin || isAgent ? booking.userId : userId;
-    const providerName = this.providerName();
     const payment = await this.prisma.payment.create({
       data: {
         bookingId: dto.bookingId,
@@ -181,26 +201,9 @@ export class PaymentsService {
       );
     }
 
-    let redirectUrl: string | null = null;
-    if (providerName === 'wompi' || providerName === 'mercadopago') {
-      const checkout = await this.providers.get(providerName).createCheckout({
-        paymentId: payment.id,
-        bookingId: booking.id,
-        bookingCode: booking.bookingCode,
-        amount: Number(booking.totalAmount),
-        currency: 'COP',
-        customerEmail: booking.user?.email ?? '',
-        description: `Reserva ${booking.bookingCode}`,
-        returnUrl: `${this.frontendUrl()}/checkout/${booking.id}`,
-      });
-      redirectUrl = checkout.redirectUrl;
-      if (checkout.externalId) {
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: { externalId: checkout.externalId },
-        });
-      }
-    }
+    const redirectUrl = this.isRedirectProvider(providerName)
+      ? await this.openProviderCheckout(booking, payment.id, providerName)
+      : null;
 
     return this.checkoutResponse(
       payment,
@@ -339,14 +342,22 @@ export class PaymentsService {
         });
 
         if (!event.approved) {
-          if (event.rejected && payment.status === PaymentStatus.PENDING) {
-            await tx.payment.update({
+          if (event.rejected) {
+            await tx.$queryRaw(
+              Prisma.sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`,
+            );
+            const current = await tx.payment.findUnique({
               where: { id: payment.id },
-              data: {
-                status: PaymentStatus.REJECTED,
-                gatewayResponse: toJson(event.raw),
-              },
             });
+            if (current?.status === PaymentStatus.PENDING) {
+              await tx.payment.update({
+                where: { id: payment.id },
+                data: {
+                  status: PaymentStatus.REJECTED,
+                  gatewayResponse: toJson(event.raw),
+                },
+              });
+            }
           }
           return {
             approved: false,
@@ -410,9 +421,17 @@ export class PaymentsService {
     );
     const payment = await tx.payment.findUnique({
       where: { id: input.paymentId },
-      include: { booking: { include: { passengers: true } } },
     });
     if (!payment) throw new NotFoundException('Pago no encontrado');
+
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM bookings WHERE id = ${payment.bookingId} FOR UPDATE`,
+    );
+    const booking = await tx.booking.findUnique({
+      where: { id: payment.bookingId },
+      include: { passengers: true },
+    });
+    if (!booking) throw new NotFoundException('Reserva no encontrada');
 
     if (payment.status === PaymentStatus.APPROVED) {
       return { payment, alreadyProcessed: true };
@@ -423,7 +442,7 @@ export class PaymentsService {
     ) {
       throw new BadRequestException('Este pago ya no se puede aprobar.');
     }
-    if (payment.booking.status === BookingStatus.CANCELLED) {
+    if (booking.status === BookingStatus.CANCELLED) {
       throw new BadRequestException('No se puede pagar una reserva cancelada');
     }
 
@@ -441,13 +460,13 @@ export class PaymentsService {
       },
     });
 
-    if (payment.booking.status === BookingStatus.PENDING) {
-      const seats = payment.booking.passengers.length;
+    if (booking.status === BookingStatus.PENDING) {
+      const seats = booking.passengers.length;
       await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM trips WHERE id = ${payment.booking.tripId} FOR UPDATE`,
+        Prisma.sql`SELECT id FROM trips WHERE id = ${booking.tripId} FOR UPDATE`,
       );
       const trip = await tx.trip.findUnique({
-        where: { id: payment.booking.tripId },
+        where: { id: booking.tripId },
       });
       if (!trip) throw new NotFoundException('Viaje no encontrado');
       if (trip.bookedSeats + seats > trip.capacity) {
@@ -456,7 +475,7 @@ export class PaymentsService {
         );
       }
       await tx.booking.update({
-        where: { id: payment.booking.id },
+        where: { id: booking.id },
         data: {
           status: BookingStatus.CONFIRMED,
           confirmedAt: new Date(),
@@ -495,14 +514,50 @@ export class PaymentsService {
     redirectUrl: string | null,
     message: string,
   ) {
-    const owns = role === Role.ADMIN || bookingUserId === actorId;
+    const canSimulate =
+      this.isSimulationEnabled() &&
+      role !== Role.AGENT &&
+      (role === Role.ADMIN || bookingUserId === actorId);
     return {
       payment,
       redirectUrl,
       provider: this.providerName(),
-      simulationAvailable: owns && this.isSimulationEnabled(),
+      simulationAvailable: canSimulate,
       message,
     };
+  }
+
+  private isRedirectProvider(providerName: string) {
+    return providerName === 'wompi' || providerName === 'mercadopago';
+  }
+
+  private async openProviderCheckout(
+    booking: {
+      id: string;
+      bookingCode: string;
+      totalAmount: { toString(): string } | number | string;
+      user?: { email: string } | null;
+    },
+    paymentId: string,
+    providerName: string,
+  ) {
+    const checkout = await this.providers.get(providerName).createCheckout({
+      paymentId,
+      bookingId: booking.id,
+      bookingCode: booking.bookingCode,
+      amount: Number(booking.totalAmount),
+      currency: 'COP',
+      customerEmail: booking.user?.email ?? '',
+      description: `Reserva ${booking.bookingCode}`,
+      returnUrl: `${this.frontendUrl()}/checkout/${booking.id}`,
+    });
+    if (checkout.externalId) {
+      await this.prisma.payment.update({
+        where: { id: paymentId },
+        data: { externalId: checkout.externalId },
+      });
+    }
+    return checkout.redirectUrl;
   }
 
   private assertSimulationEnabled() {
@@ -544,6 +599,6 @@ function isUniqueConflict(error: unknown): boolean {
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    error.code === 'P2002'
+    (error as { code?: string }).code === 'P2002'
   );
 }

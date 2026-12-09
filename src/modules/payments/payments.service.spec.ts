@@ -1,4 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
+import { createHmac } from 'crypto';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { BookingStatus, PaymentStatus, Role } from '@prisma/client';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
@@ -31,13 +32,8 @@ describe('Pagos', () => {
       payment: {
         findUnique: jest.fn(() => ({
           id: 'pay-1',
+          bookingId: 'b1',
           status: state.paymentStatus,
-          booking: {
-            id: 'b1',
-            status: state.bookingStatus,
-            tripId: 't1',
-            passengers: [{ id: 'p1' }, { id: 'p2' }],
-          },
         })),
         update: jest.fn(({ data }: { data: { status: PaymentStatus } }) => {
           state.paymentStatus = data.status;
@@ -45,6 +41,12 @@ describe('Pagos', () => {
         }),
       },
       booking: {
+        findUnique: jest.fn(() => ({
+          id: 'b1',
+          status: state.bookingStatus,
+          tripId: 't1',
+          passengers: [{ id: 'p1' }, { id: 'p2' }],
+        })),
         update: jest.fn(({ data }: { data: { status: BookingStatus } }) => {
           state.bookingStatus = data.status;
           return { id: 'b1', ...data };
@@ -244,6 +246,64 @@ describe('Pagos', () => {
       BookingStatus.CONFIRMED,
     );
     expect(tx.trip.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('no confirma una reserva que ya fue cancelada', async () => {
+    tx.state.bookingStatus = BookingStatus.CANCELLED;
+
+    await expect(
+      service.markPaymentApproved({ paymentId: 'pay-1' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.booking.update).not.toHaveBeenCalled();
+    expect(tx.trip.update).not.toHaveBeenCalled();
+  });
+
+  it('un rechazo no pisa un pago que ya estaba aprobado', async () => {
+    flags.provider = 'simulated';
+    flags.simulationEnabled = true;
+    tx.state.paymentStatus = PaymentStatus.APPROVED;
+    prisma.payment.findFirst.mockResolvedValue({
+      id: 'pay-1',
+      status: PaymentStatus.PENDING,
+      externalReference: 'CIELO-abc',
+    });
+    const payload = {
+      id: 'evt-reject',
+      externalReference: 'CIELO-abc',
+      externalId: 'sim_abc',
+      status: 'REJECTED',
+    };
+    const raw = Buffer.from(JSON.stringify(payload));
+    const signature = createHmac('sha256', 'hook-secret')
+      .update(raw)
+      .digest('hex');
+
+    await service.handleProviderWebhook(
+      'simulated',
+      payload,
+      { 'x-payment-signature': signature },
+      raw,
+    );
+
+    expect(tx.payment.update).not.toHaveBeenCalled();
+  });
+
+  it('un pago pendiente de wompi vuelve a abrir el checkout', async () => {
+    flags.provider = 'wompi';
+    prisma.booking.findUnique.mockResolvedValue({
+      id: 'b1',
+      userId: 'client-1',
+      status: BookingStatus.PENDING,
+      bookingCode: 'abc',
+      totalAmount: 1000,
+      payment: { id: 'pay-1', status: PaymentStatus.PENDING },
+      user: { email: 'ana@example.com' },
+    });
+
+    await expect(
+      service.initiate('client-1', { bookingId: 'b1' }, Role.CLIENT),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.payment.create).not.toHaveBeenCalled();
   });
 
   it('el webhook generico no cambia ningun pago', () => {

@@ -41,6 +41,14 @@ export const BOOKING_STATUS_COLORS: Record<string, string> = {
   REFUNDED:  'bg-slate-50 text-slate-600 border border-slate-200',
 }
 
+export function bookingDocumentsReady(booking: {
+  status: string
+  payment?: { status?: string } | null
+}) {
+  const traveledOrPaid = booking.status === 'CONFIRMED' || booking.status === 'COMPLETED'
+  return traveledOrPaid && booking.payment?.status === 'APPROVED'
+}
+
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   PENDING:    'Pendiente',
   APPROVED:   'Aprobado',

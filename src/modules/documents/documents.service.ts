@@ -81,7 +81,8 @@ export class DocumentsService {
     }
 
     const paid =
-      booking.status === BookingStatus.CONFIRMED &&
+      (booking.status === BookingStatus.CONFIRMED ||
+        booking.status === BookingStatus.COMPLETED) &&
       booking.payment?.status === PaymentStatus.APPROVED;
     if (!paid) {
       throw new ForbiddenException(

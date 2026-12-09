@@ -9,7 +9,7 @@ import toast from 'react-hot-toast'
 import Image from 'next/image'
 import { bookingsApi, paymentsApi } from '@/lib/api'
 import BookingDocuments from '@/components/bookings/BookingDocuments'
-import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS } from '@/lib/utils'
+import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS, bookingDocumentsReady } from '@/lib/utils'
 import type { Booking, BookingStatus, Payment } from '@/types'
 
 const PASSENGER_TYPE_LABELS: Record<string, string> = {
@@ -274,7 +274,7 @@ export default function AdminReservaDetailPage() {
 
       <BookingDocuments
         bookingId={booking.id}
-        paid={status === 'CONFIRMED' && booking.payment?.status === 'APPROVED'}
+        paid={bookingDocumentsReady(booking)}
       />
 
       {/* ── Viaje ─────────────────────────────────────────── */}

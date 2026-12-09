@@ -15,6 +15,7 @@ async function bootstrap() {
   app.enableCors({
     origin: configService.get<string>('cors.origin', 'http://localhost:3000'),
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
   app.setGlobalPrefix(configService.get<string>('app.prefix', 'api'), {

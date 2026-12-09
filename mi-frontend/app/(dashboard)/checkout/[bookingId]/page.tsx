@@ -10,7 +10,8 @@ import { bookingsApi, paymentsApi } from '@/lib/api'
 import BookingDocuments from '@/components/bookings/BookingDocuments'
 import { BrandLogo } from '@/components/brand/BrandLogo'
 import { BRAND_NAME } from '@/lib/brand'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { bookingDocumentsReady, formatCurrency, formatDate } from '@/lib/utils'
+import { useAuthStore } from '@/store/auth.store'
 import type { Booking, PaymentMethod } from '@/types'
 
 const PAYMENT_METHODS: { value: PaymentMethod; label: string; icon: LucideIcon; desc: string }[] = [
@@ -22,7 +23,7 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string; icon: LucideIcon; 
 ]
 
 function isPaid(booking: Booking | null) {
-  return booking?.status === 'CONFIRMED' && booking.payment?.status === 'APPROVED'
+  return booking ? bookingDocumentsReady(booking) : false
 }
 
 export default function CheckoutPage() {
@@ -35,6 +36,12 @@ export default function CheckoutPage() {
   const [paying, setPaying] = useState(false)
   const [simulationEnabled, setSimulationEnabled] = useState(false)
   const [pendingNotice, setPendingNotice] = useState(false)
+  const user = useAuthStore((state) => state.user)
+  const canSimulate =
+    simulationEnabled &&
+    !!booking &&
+    (user?.role === 'ADMIN' ||
+      (user?.role === 'CLIENT' && user.id === booking.userId))
 
   useEffect(() => {
     bookingsApi.byId(bookingId)
@@ -110,7 +117,9 @@ export default function CheckoutPage() {
         <div className="w-20 h-20 rounded-full bg-gradient-to-br from-teal-400 to-sky-500 flex items-center justify-center mx-auto mb-6 shadow-glow-teal">
           <CheckCircle2 size={40} className="text-white" />
         </div>
-        <h1 className="font-display text-3xl font-bold text-slate-900 mb-3">Reserva PAGADA</h1>
+        <h1 className="font-display text-3xl font-bold text-slate-900 mb-3">
+          {booking.status === 'COMPLETED' ? 'Viaje completado' : 'Reserva PAGADA'}
+        </h1>
         <p className="text-slate-500 font-body mb-2">
           La reserva <strong>#{booking.bookingCode}</strong> ya tiene el pago aprobado.
         </p>
@@ -179,7 +188,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {simulationEnabled ? (
+            {canSimulate ? (
               <div className="card p-6 border-amber-200 bg-amber-50">
                 <p className="text-xs font-bold uppercase tracking-wide text-amber-700 font-body">Modo de prueba</p>
                 <h2 className="font-display text-xl font-bold text-slate-900 mt-1 mb-2">Simular pago aprobado</h2>

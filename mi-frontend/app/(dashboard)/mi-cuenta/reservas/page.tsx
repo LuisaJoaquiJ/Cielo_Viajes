@@ -6,7 +6,7 @@ import { Calendar, MapPin, Users, ArrowRight, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { bookingsApi } from '@/lib/api'
 import BookingDocuments from '@/components/bookings/BookingDocuments'
-import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS } from '@/lib/utils'
+import { formatCurrency, formatDate, BOOKING_STATUS_LABELS, BOOKING_STATUS_COLORS, bookingDocumentsReady } from '@/lib/utils'
 import type { Booking } from '@/types'
 
 export default function MyBookingsPage() {
@@ -84,7 +84,7 @@ export default function MyBookingsPage() {
                   <div className="flex flex-wrap items-center gap-3 mt-4">
                     <BookingDocuments
                       bookingId={booking.id}
-                      paid={booking.status === 'CONFIRMED' && booking.payment?.status === 'APPROVED'}
+                      paid={bookingDocumentsReady(booking)}
                     />
                     {booking.status === 'PENDING' && (
                       <Link href={`/checkout/${booking.id}`} className="btn-primary text-sm py-2">
