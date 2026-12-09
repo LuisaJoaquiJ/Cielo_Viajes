@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -50,8 +51,8 @@ export class UsersController {
 
   @Post()
   @Roles(Role.ADMIN, Role.AGENT) // ← agente puede crear clientes nuevos
-  create(@Body() dto: CreateUserDto) {
-    return this.usersService.create(dto);
+  create(@CurrentUser('role') actorRole: Role, @Body() dto: CreateUserDto) {
+    return this.usersService.create(dto, actorRole);
   }
 
   @Patch(':id')
@@ -66,9 +67,9 @@ export class UsersController {
   @Patch('me/profile')
   updateProfile(
     @CurrentUser('id') userId: string,
-    @Body() dto: UpdateUserDto,
+    @Body() dto: UpdateProfileDto,
   ) {
-    return this.usersService.update(userId, dto);
+    return this.usersService.updateProfile(userId, dto);
   }
 
   @Delete(':id')

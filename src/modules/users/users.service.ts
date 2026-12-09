@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ConflictException } from '@nestjs/common
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Role, Prisma } from '@prisma/client'; // ✅ quitar PrismaClient, no se usa
 
@@ -44,11 +45,32 @@ export class UsersService {
     return user
   }
 
-  async create(dto: CreateUserDto) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } })
-    if (existing) throw new ConflictException('El email ya está registrado')
-    const hashed = await bcrypt.hash(dto.password, 10)
-    return this.prisma.user.create({ data: { ...dto, password: hashed }, select: USER_SELECT })
+  async create(dto: CreateUserDto, actorRole: Role = Role.ADMIN) {
+    const existing = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (existing) throw new ConflictException('El email ya está registrado');
+    const hashed = await bcrypt.hash(dto.password, 10);
+    const role =
+      actorRole === Role.ADMIN ? (dto.role ?? Role.CLIENT) : Role.CLIENT;
+    return this.prisma.user.create({
+      data: { ...dto, role, password: hashed },
+      select: USER_SELECT,
+    });
+  }
+
+  async updateProfile(id: string, dto: UpdateProfileDto) {
+    await this.findOne(id);
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(dto.firstName !== undefined && { firstName: dto.firstName }),
+        ...(dto.lastName !== undefined && { lastName: dto.lastName }),
+        ...(dto.phone !== undefined && { phone: dto.phone }),
+        ...(dto.avatar !== undefined && { avatar: dto.avatar }),
+      },
+      select: USER_SELECT,
+    });
   }
 
   async update(id: string, dto: UpdateUserDto) {

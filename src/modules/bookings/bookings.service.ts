@@ -4,7 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { BookingStatus, PassengerType, Role, TripStatus } from '@prisma/client';
+import { BookingStatus, PassengerType, PaymentStatus, Prisma, Role, TripStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
@@ -61,6 +61,14 @@ export class BookingsService {
       include: BOOKING_INCLUDE,
     });
     if (!booking) throw new NotFoundException('Reserva no encontrada');
+    return booking;
+  }
+
+  async findOneForActor(id: string, userId: string, role: Role) {
+    const booking = await this.findOne(id);
+    if (role === Role.CLIENT && booking.userId !== userId) {
+      throw new ForbiddenException('No puedes ver esta reserva');
+    }
     return booking;
   }
 
@@ -130,33 +138,11 @@ export class BookingsService {
       throw new ForbiddenException('No puedes modificar esta reserva');
     }
 
-    const data: any = { ...dto };
-
-    if (dto.status === BookingStatus.CONFIRMED) {
-      data.confirmedAt = new Date();
-      // Actualizar cupos del viaje
-      await this.prisma.trip.update({
-        where: { id: booking.tripId },
-        data: { bookedSeats: { increment: booking.passengers.length } },
-      });
+    if (userRole === Role.CLIENT && dto.status !== undefined) {
+      throw new ForbiddenException('No puedes cambiar el estado de la reserva');
     }
 
-    if (dto.status === BookingStatus.CANCELLED) {
-      data.cancelledAt = new Date();
-      // Liberar cupos si estaba confirmada
-      if (booking.status === BookingStatus.CONFIRMED) {
-        await this.prisma.trip.update({
-          where: { id: booking.tripId },
-          data: { bookedSeats: { decrement: booking.passengers.length } },
-        });
-      }
-    }
-
-    return this.prisma.booking.update({
-      where: { id },
-      data,
-      include: BOOKING_INCLUDE,
-    });
+    return this.persistBookingUpdate(id, dto);
   }
 
   async cancel(id: string, userId: string, reason?: string) {
@@ -175,11 +161,71 @@ export class BookingsService {
       );
     }
 
-    return this.update(
-      id,
-      { status: BookingStatus.CANCELLED, cancellationReason: reason },
-      userId,
-      Role.CLIENT,
-    );
+    return this.persistBookingUpdate(id, {
+      status: BookingStatus.CANCELLED,
+      cancellationReason: reason,
+    });
+  }
+
+  private async persistBookingUpdate(id: string, dto: UpdateBookingDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.booking.findUnique({
+        where: { id },
+        include: { passengers: true, payment: true },
+      });
+      if (!current) throw new NotFoundException('Reserva no encontrada');
+
+      const data: {
+        notes?: string;
+        cancellationReason?: string;
+        status?: BookingStatus;
+        confirmedAt?: Date;
+        cancelledAt?: Date;
+      } = {};
+
+      if (dto.notes !== undefined) data.notes = dto.notes;
+      if (dto.cancellationReason !== undefined) {
+        data.cancellationReason = dto.cancellationReason;
+      }
+
+      if (dto.status && dto.status !== current.status) {
+        if (dto.status === BookingStatus.CONFIRMED) {
+          if (current.payment?.status !== PaymentStatus.APPROVED) {
+            throw new BadRequestException(
+              'Solo se puede confirmar una reserva con el pago aprobado',
+            );
+          }
+          data.status = BookingStatus.CONFIRMED;
+          data.confirmedAt = new Date();
+          await tx.trip.update({
+            where: { id: current.tripId },
+            data: { bookedSeats: { increment: current.passengers.length } },
+          });
+        } else if (dto.status === BookingStatus.CANCELLED) {
+          data.status = BookingStatus.CANCELLED;
+          data.cancelledAt = new Date();
+          if (current.status === BookingStatus.CONFIRMED) {
+            await this.releaseSeats(tx, current.tripId, current.passengers.length);
+          }
+        } else {
+          data.status = dto.status;
+        }
+      }
+
+      return tx.booking.update({
+        where: { id },
+        data,
+        include: BOOKING_INCLUDE,
+      });
+    });
+  }
+
+  private async releaseSeats(tx: Prisma.TransactionClient, tripId: string, count: number) {
+    const trip = await tx.trip.findUnique({ where: { id: tripId } });
+    if (!trip) return;
+    await tx.trip.update({
+      where: { id: tripId },
+      data: { bookedSeats: Math.max(0, trip.bookedSeats - count) },
+    });
   }
 }

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'crypto';
 import { PrismaClient, Role, TripStatus } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
@@ -12,21 +13,34 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg(pool),
 });
 
-async function main() {
-  console.log('Iniciando seed...');
+async function seedAdmin() {
+  if (process.env.NODE_ENV === 'production') {
+    console.log('Seed del usuario admin omitido: NODE_ENV=production.');
+    return;
+  }
 
-  const hashedPassword = await bcrypt.hash('Password123!', 10);
+  const email = 'admin@travelagency.com';
+  const existing = await prisma.user.findUnique({ where: { email } });
 
-  await prisma.user.upsert({
-    where: { email: 'admin@travelagency.com' },
-    update: {
-      password: hashedPassword,
-      role: Role.ADMIN,
-      isActive: true,
-      emailVerified: true,
-    },
-    create: {
-      email: 'admin@travelagency.com',
+  if (existing) {
+    await prisma.user.update({
+      where: { email },
+      data: { role: Role.ADMIN, isActive: true, emailVerified: true },
+    });
+    console.log('Admin ya existia. No se cambio la contrasena.');
+    return;
+  }
+
+  const fromEnv = process.env.SEED_ADMIN_PASSWORD;
+  const password =
+    fromEnv && fromEnv.length > 0
+      ? fromEnv
+      : randomBytes(18).toString('base64url');
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  await prisma.user.create({
+    data: {
+      email,
       password: hashedPassword,
       firstName: 'Admin',
       lastName: 'Principal',
@@ -34,6 +48,19 @@ async function main() {
       emailVerified: true,
     },
   });
+
+  if (fromEnv) {
+    console.log('Admin creado con la contrasena de SEED_ADMIN_PASSWORD.');
+  } else {
+    console.log(
+      `Admin creado. Contrasena generada (guardala, no se vuelve a mostrar): ${password}`,
+    );
+  }
+}
+
+async function main() {
+  console.log('Iniciando seed...');
+  await seedAdmin();
 
   const destinations = [
     {

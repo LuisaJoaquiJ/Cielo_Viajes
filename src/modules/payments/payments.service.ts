@@ -4,7 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { BookingStatus, PaymentStatus } from '@prisma/client';
+import { BookingStatus, PaymentStatus, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 
@@ -60,6 +60,14 @@ export class PaymentsService {
     return payment;
   }
 
+  async findOneForActor(id: string, userId: string, role: Role) {
+    const payment = await this.findOne(id);
+    if (role === Role.CLIENT && payment.userId !== userId) {
+      throw new ForbiddenException('No puedes ver este pago');
+    }
+    return payment;
+  }
+
   async initiate(userId: string, dto: CreatePaymentDto, role?: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: dto.bookingId },
@@ -98,10 +106,8 @@ export class PaymentsService {
         method: dto.method,
         externalId: dto.externalId,
         externalReference: `CIELO-${booking.bookingCode}`,
-        status: (role === 'AGENT' || role === 'ADMIN')
-          ? PaymentStatus.APPROVED
-          : PaymentStatus.PENDING,
-        paidAt: (role === 'AGENT' || role === 'ADMIN') ? new Date() : undefined,
+        status: role === 'ADMIN' ? PaymentStatus.APPROVED : PaymentStatus.PENDING,
+        paidAt: role === 'ADMIN' ? new Date() : undefined,
       },
     });
 
@@ -110,42 +116,6 @@ export class PaymentsService {
       redirectUrl: null,
       message: 'Pago iniciado. Procede con la plataforma de pago.',
     };
-  }
-
-  async processWebhook(externalReference: string, status: string, rawData: any) {
-    const payment = await this.prisma.payment.findFirst({
-      where: { externalReference },
-    });
-
-    if (!payment) throw new NotFoundException('Pago no encontrado');
-
-    const paymentStatus =
-      status === 'approved'
-        ? PaymentStatus.APPROVED
-        : status === 'rejected'
-          ? PaymentStatus.REJECTED
-          : PaymentStatus.IN_PROCESS;
-
-    const updated = await this.prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        status: paymentStatus,
-        gatewayResponse: rawData,
-        ...(paymentStatus === PaymentStatus.APPROVED && { paidAt: new Date() }),
-      },
-    });
-
-    if (paymentStatus === PaymentStatus.APPROVED) {
-      await this.prisma.booking.update({
-        where: { id: payment.bookingId },
-        data: {
-          status: BookingStatus.CONFIRMED,
-          confirmedAt: new Date(),
-        },
-      });
-    }
-
-    return updated;
   }
 
   async refund(id: string) {
